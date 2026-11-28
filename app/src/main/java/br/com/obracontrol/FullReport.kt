@@ -625,16 +625,25 @@ internal object FullReport {
                         text(LEFT + 7, band + 65, row.durationText(asOf), 8.2f, muted, width = 200f)
                         if (axis != null) {
                             row.progressBars(evolution).forEachIndexed { lane, bar ->
-                                val color = when (bar.part) { GanttPart.TOTAL -> blue; GanttPart.LABOR -> green; GanttPart.INPUTS -> MaterialArrival.toArgb() }
+                                val color = when (bar.part) { GanttPart.TOTAL -> Color.BLACK; GanttPart.LABOR -> green; GanttPart.INPUTS -> MaterialArrival.toArgb() }
                                 val label = "${bar.part.label.uppercase(brazil)} · ${bar.value}"
                                 text(graphLeft + 4f, band + 10f + lane * 28f, label, 7f, color, true, graphRight - graphLeft - 8f)
                                 bar.period?.let { period ->
                                     val left = x(axis.boundary(period.start))
                                     val right = x(axis.boundary(period.end.plusDays(1)))
                                     val width = (right - left).coerceAtLeast(1f)
-                                    val tint = when (bar.part) { GanttPart.TOTAL -> Color.rgb(220, 234, 246); GanttPart.LABOR -> greenTint; GanttPart.INPUTS -> Color.rgb(234, 224, 244) }
-                                    box(left, band + 15f + lane * 28f, width, 10f, tint, 2f)
-                                    if (bar.fraction > 0f) box(left, band + 15f + lane * 28f, width * bar.fraction, 10f, color, 2f)
+                                    val tint = when (bar.part) { GanttPart.TOTAL -> Color.rgb(210, 210, 210); GanttPart.LABOR -> greenTint; GanttPart.INPUTS -> Color.rgb(234, 224, 244) }
+                                    if (bar.part == GanttPart.TOTAL) {
+                                        val top = band + 18f
+                                        val capWidth = minOf(2f, width / 2f)
+                                        box(left, top, width, 3f, tint, 0f)
+                                        if (bar.fraction > 0f) box(left, top, width * bar.fraction, 3f, color, 0f)
+                                        box(left, top, capWidth, 7f, if (bar.fraction > 0f) color else tint, 0f)
+                                        box(right - capWidth, top, capWidth, 7f, if (bar.fraction >= 1f) color else tint, 0f)
+                                    } else {
+                                        box(left, band + 15f + lane * 28f, width, 10f, tint, 2f)
+                                        if (bar.fraction > 0f) box(left, band + 15f + lane * 28f, width * bar.fraction, 10f, color, 2f)
+                                    }
                                 }
                             }
                         }
@@ -663,7 +672,7 @@ internal object FullReport {
             val completed = project.stages.filter { it.actualEnd != null }.maxOfOrNull { it.actualEnd!! }
             val forecast = project.stages.mapNotNull { it.plannedEnd }.maxOrNull()
             callout("MARCOS E PREVISÕES", "Início da obra: ${project.start.dateOr()}. Última conclusão registrada: ${completed.dateOr()}. Última data prevista informada: ${forecast.dateOr()}.")
-            paragraph("As três barras usam o prazo total da etapa. A parte sólida mostra o percentual concluído e a parte suave mostra o restante. O azul é o avanço geral ponderado, o verde é a mão de obra e o roxo combina recebimento de materiais e conclusão de serviços vinculados. Pagamentos não alteram os percentuais e permanecem no calendário financeiro e na prestação de contas.")
+            paragraph("As três barras usam o prazo total da etapa. A parte sólida mostra o percentual concluído e a parte suave mostra o restante. A linha preta fina, com pontas para baixo, é o avanço geral ponderado; o verde é a mão de obra e o roxo combina recebimento de materiais e conclusão de serviços vinculados. Pagamentos não alteram os percentuais e permanecem no calendário financeiro e na prestação de contas.")
             paragraph("Semanas ISO começam na segunda-feira. Na virada do ano, o número da semana pode pertencer ao ano anterior ou seguinte. Em períodos extensos, rótulos intermediários são espaçados; o cronograma integral pode ser ampliado no app.")
         }
 

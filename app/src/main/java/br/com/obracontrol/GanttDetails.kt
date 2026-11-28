@@ -17,7 +17,7 @@ internal fun GanttHelp(close: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
                 .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("São três barras por etapa: azul para o total acumulado, verde para mão de obra e roxo para materiais e serviços. A parte sólida corresponde ao percentual concluído; o restante fica em cor suave.")
+                Text("São três barras por etapa: preta e fina, com pontas para baixo, para o total acumulado; verde para mão de obra e roxo para materiais e serviços. A parte sólida corresponde ao percentual concluído; o restante fica em cor suave.")
                 Text("O total combina mão de obra e materiais/serviços com os pesos da etapa (padrão 50% / 50%). Materiais usam o recebimento informado; serviços usam a conclusão registrada na compra. Pagar não aumenta o avanço físico.")
                 Text("As três barras usam o prazo total da etapa como referência para comparar seus avanços. A linha vertical identifica hoje. Os pagamentos e as datas de cada entrega continuam disponíveis na consulta.")
                 Text("A escala automática compacta as semanas. Ao escolher Dias, as colunas se ampliam para detalhar as datas. Trocar a escala restaura o ajuste automático.")

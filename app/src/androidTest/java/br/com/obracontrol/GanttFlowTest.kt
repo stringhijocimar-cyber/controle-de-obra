@@ -59,7 +59,7 @@ class GanttFlowTest {
                 .assert(hasContentDescription("Previsto $planned · Realizado $actual", substring = true))
                 .assert(hasContentDescription(spend, substring = true))
             val bitmap = bars.captureToImage().toPixelMap()
-            val colors = mutableSetOf(Blue.toArgb(), Green.toArgb())
+            val colors = mutableSetOf(androidx.compose.ui.graphics.Color.Black.toArgb(), Green.toArgb())
             for (y in 0 until bitmap.height step 2) {
                 for (x in 0 until bitmap.width step 2) colors.remove(bitmap[x, y].toArgb())
             }

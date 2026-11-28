@@ -53,8 +53,8 @@ class GanttThreeBarsFlowTest {
             app.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
             app.waitUntil(10_000) { app.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
             app.waitForIdle()
-            screenshot("Gantt-Semanas-2.9.0.png")
-            tab("Dias"); screenshot("Gantt-Dias-2.9.0.png"); tab("Semanas")
+            screenshot("Gantt-Semanas-2.9.1.png")
+            tab("Dias"); screenshot("Gantt-Dias-2.9.1.png"); tab("Semanas")
             app.onNodeWithTag("close-full-screen").performClick()
             app.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             app.waitUntil(10_000) { app.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT }
@@ -81,7 +81,7 @@ class GanttThreeBarsFlowTest {
 
     @Test fun fullReportIncludesExactlyTheThreeProgressComponentsAndCompleteFinancialSections() {
         val project = example(); val before = ProjectCodec.encode(project)
-        val file = File(folder(), "Relatorio-Gantt-2.9.0-Exemplo.pdf")
+        val file = File(folder(), "Relatorio-Gantt-2.9.1-Exemplo.pdf")
         file.outputStream().use { FullReport.write(it, project, today) }
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             if (Build.VERSION.SDK_INT >= 35) {
