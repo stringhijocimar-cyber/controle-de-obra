@@ -228,8 +228,10 @@ private fun StageGanttChart(
                                         .background(if (index % 2 == 0) Color.White else Mist),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(Modifier.width(labelWidth).padding(horizontal = 10.dp).clickable(onClickLabel = "Editar etapa") { edit(stage.id) }.testTag("gantt-edit-${stage.id}"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(stage.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                                    Column(Modifier.width(labelWidth).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(stage.name, Modifier.fillMaxWidth().heightIn(min = 32.dp)
+                                            .clickable(onClickLabel = "Editar etapa", role = Role.Button) { edit(stage.id) }
+                                            .testTag("gantt-edit-${stage.id}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                                             maxLines = if (scale == GanttScale.DAYS) 2 else 1, overflow = TextOverflow.Ellipsis)
                                         val status = when {
                                             overdue -> "Atrasada"
