@@ -242,7 +242,7 @@ private fun StageGanttChart(
                                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         StageProgressReadout(stage.id, evolution.getValue(stage.id),
                                             materialAction = { toggleMaterials(stage.id) }, expanded = stage.id in expandedStages)
-                                        Text(if (row.totalPeriod == null) "Datas a definir" else "Prazo: ${row.totalDays} dias", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Text(if (row.totalPeriod == null) "Prazo a definir" else "Prazo: ${row.totalDays} dias", color = Muted, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Box(Modifier.weight(1f).horizontalScroll(scroll)) {
                                         Box(Modifier.size(chartWidth, rowHeight)) {
