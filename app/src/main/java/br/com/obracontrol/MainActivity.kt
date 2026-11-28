@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                     Section.STAGES -> listState.SaveableStateProvider("etapas") {
                         StageList(project, balance, today, { navigate("etapa/nova") }, { navigate("etapa/$it") },
                             { kind, target -> navigate("pagamento/novo/${kind.name}/$target/saldo") }, { save(project.copy(ganttScale = it)) },
-                            { kind, target -> navigate("custo/${kind.name}/$target") }, { kind, target -> navigate("revisar-pago/${kind.name}/$target") })
+                            { kind, target -> navigate("custo/${kind.name}/$target") }, { kind, target -> navigate("revisar-pago/${kind.name}/$target") }, ::navigate)
                     }
                     Section.PURCHASES -> listState.SaveableStateProvider("compras") {
                         PurchaseTableScreen(project, balance, today, { navigate("compra/nova") }, { navigate("compra/$it") },
@@ -291,6 +291,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun editorTitle(route: String): String = when (route.substringBefore('/')) {
+    "materiais-etapa" -> "Materiais da etapa"
+    "entrega" -> "Entrega e recebimento"
     "conferir-pagamentos" -> "Conferência dos pagamentos"
     "parcelas" -> "Parcelas da compra"
     "planejamento" -> "Planejamento e orçamento"
