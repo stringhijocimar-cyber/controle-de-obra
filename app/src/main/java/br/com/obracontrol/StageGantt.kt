@@ -233,7 +233,7 @@ private fun StageGanttChart(
 @Composable
 private fun StageProgressReadout(id: String, progress: StageProgress, bars: Boolean = false) {
     val items = listOf(
-        Triple("Total", progress.general, Blue) to "general",
+        Triple("Total", progress.general, Color.Black) to "general",
         Triple("Mão de obra", progress.execution.toDouble(), Green) to "execution",
         Triple("Mat./serv.", progress.materials, MaterialArrival) to "materials")
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -243,7 +243,10 @@ private fun StageProgressReadout(id: String, progress: StageProgress, bars: Bool
                 Text(item.second?.let(::stagePercent) ?: "—", Modifier.testTag("gantt-$key-$id"),
                     color = item.third, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
-            if (bars) LinearProgressIndicator(progress = { ((item.second ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) },
+            if (bars && key == "general") Canvas(Modifier.fillMaxWidth().height(12.dp).testTag("gantt-meter-$key-$id")) {
+                drawSummaryBar(0f, 0f, size.width, ((item.second ?: 0.0) / 100).toFloat().coerceIn(0f, 1f))
+            }
+            else if (bars) LinearProgressIndicator(progress = { ((item.second ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(8.dp).testTag("gantt-meter-$key-$id"), color = item.third,
                 trackColor = item.third.copy(alpha = 0.18f), gapSize = 0.dp, drawStopIndicator = {})
         }
@@ -311,15 +314,19 @@ private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, p
             drawLine(Line, Offset(x, 0f), Offset(x, size.height), 0.8.dp.toPx())
         }
         bars.forEachIndexed { index, bar ->
-            val color = when (bar.part) { GanttPart.TOTAL -> Blue; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }
+            val color = when (bar.part) { GanttPart.TOTAL -> Color.Black; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }
             val top = lane * index + lane * 0.53f
             val barHeight = 14.dp.toPx()
             bar.period?.let { period ->
                 val left = size.width * axis.boundary(period.start)
                 val right = size.width * axis.boundary(period.end.plusDays(1))
                 val totalWidth = (right - left).coerceAtLeast(1.dp.toPx())
-                drawRoundRect(color.copy(alpha = 0.18f), Offset(left, top), Size(totalWidth, barHeight), CornerRadius(4.dp.toPx()))
-                if (bar.fraction > 0f) drawRoundRect(color, Offset(left, top), Size(totalWidth * bar.fraction, barHeight), CornerRadius(4.dp.toPx()))
+                if (bar.part == GanttPart.TOTAL) {
+                    drawSummaryBar(left, top + 5.dp.toPx(), totalWidth, bar.fraction)
+                } else {
+                    drawRoundRect(color.copy(alpha = 0.18f), Offset(left, top), Size(totalWidth, barHeight), CornerRadius(4.dp.toPx()))
+                    if (bar.fraction > 0f) drawRoundRect(color, Offset(left, top), Size(totalWidth * bar.fraction, barHeight), CornerRadius(4.dp.toPx()))
+                }
             }
             labelPaint.color = color.toArgb()
             val label = "${bar.part.label} · ${bar.value}"
@@ -334,4 +341,16 @@ private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, p
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
         }
     }
+}
+
+/** A summary bracket spans the stage; its solid segment still represents physical completion. */
+private fun DrawScope.drawSummaryBar(left: Float, top: Float, width: Float, fraction: Float) {
+    val light = Color.Black.copy(alpha = 0.18f)
+    val thickness = 4.dp.toPx()
+    val capWidth = minOf(3.dp.toPx(), width / 2f)
+    val capHeight = 10.dp.toPx()
+    drawRect(light, Offset(left, top), Size(width, thickness))
+    if (fraction > 0f) drawRect(Color.Black, Offset(left, top), Size(width * fraction, thickness))
+    drawRect(if (fraction > 0f) Color.Black else light, Offset(left, top), Size(capWidth, capHeight))
+    drawRect(if (fraction >= 1f) Color.Black else light, Offset(left + width - capWidth, top), Size(capWidth, capHeight))
 }

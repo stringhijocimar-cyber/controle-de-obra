@@ -145,7 +145,11 @@ class CostCalendarFlowTest {
             app.onNode(hasText("Pagamentos") and hasClickAction()).performClick()
             app.onNodeWithText("Semanas").performScrollTo().performClick()
             app.onNodeWithTag("flow-paid-total", useUnmergedTree = true).assertTextEquals(90_000L.brl())
-            app.onNodeWithTag("flow-value-total-${monday.cashWeekEnding()}-TOTAL", useUnmergedTree = true).assertTextEquals(130_000L.brl())
+            // Service settlement uses today's date. Weekend payments belong to the next Friday.
+            val weekend = today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY
+            val firstWeekTotal = if (weekend) 70_000L else 130_000L
+            app.onNodeWithTag("flow-value-total-${monday.cashWeekEnding()}-TOTAL", useUnmergedTree = true).assertTextEquals(firstWeekTotal.brl())
+            if (weekend) app.onNodeWithTag("flow-value-total-${today.cashWeekEnding()}-TOTAL", useUnmergedTree = true).assertTextEquals(90_000L.brl())
         } catch (failure: Throwable) {
             captureFailure()
             throw failure

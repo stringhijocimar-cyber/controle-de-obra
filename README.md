@@ -2,6 +2,11 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.9.1 — total da etapa em estilo de resumo
+
+- A barra de **Total acumulado** passa a ser uma linha fina **preta**, com pontas para baixo nas extremidades, no estilo de uma etapa de resumo do Gantt. O percentual concluído fica preto e o restante cinza claro. Mão de obra permanece verde; material e serviço permanece roxo.
+- O aplicativo, a tela cheia, a visualização sem datas e o PDF usam o mesmo padrão. Mantém os três percentuais, pesos, datas, pagamentos, parcelas, escala automática e backup formato 12.
+
 ## Versão 2.9.0 — três barras de avanço e escala automática
 
 - Cada etapa apresenta **três barras**: **Total acumulado** (azul), **Mão de obra** (verde) e **Material e serviço** (roxo). A parte sólida corresponde ao percentual concluído; o restante usa a mesma cor em tom suave. O azul representa avanço geral, não dias decorridos. As barras usam o mesmo prazo da etapa para comparar os percentuais.
