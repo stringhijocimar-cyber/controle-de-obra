@@ -2,6 +2,14 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.10.0 — materiais e entregas vinculados no Gantt
+
+- **+ Mat./serv.** e a barra roxa abrem os materiais e serviços da etapa sob as três barras de resumo. Cada compra tem sua própria linha e marcas de previsão (losango vazio) e recebimento (losango verde), alinhadas ao calendário do Gantt. Etapas sem datas também dão acesso à lista.
+- Nos detalhes da etapa, cada registro exibe fornecedor, itens da compra, previsão, recebimento, pago efetivo, saldo e próximo vencimento. **Editar entrega**, **Compra e itens** e **Pagamentos** abrem o mesmo cadastro e seus pagamentos e parcelas.
+- A ficha de entrega registra previsão, recebimento parcial ou integral e data efetiva. Salvar atualiza a compra, o avanço da etapa, as marcas do Gantt e a agenda de entregas. Os vencimentos e os pagamentos permanecem vinculados à compra e conservam suas datas.
+- A lista permite criar material/serviço com a etapa preenchida ou vincular uma compra existente ainda sem etapa. O retorno preserva a expansão e a tela cheia. Os itens de um documento aparecem discriminados; o recebimento parcial ou integral é registrado por compra.
+- Mantém dados, IDs, anexos, pagamentos, parcelas, backup formato 12, três barras de resumo e a assinatura permanente. Não exige migração.
+
 ## Versão 2.9.1 — total da etapa em estilo de resumo
 
 - A barra de **Total acumulado** passa a ser uma linha fina **preta**, com pontas para baixo nas extremidades, no estilo de uma etapa de resumo do Gantt. O percentual concluído fica preto e o restante cinza claro. Mão de obra permanece verde; material e serviço permanece roxo.

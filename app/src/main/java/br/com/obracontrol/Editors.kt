@@ -30,6 +30,8 @@ internal fun EditorScreen(
     val id = parts.getOrNull(1)
     key(route) {
         when (parts.first()) {
+            "materiais-etapa" -> GanttMaterialsScreen(project, requireNotNull(id), save, navigate, back)
+            "entrega" -> PurchaseDeliveryEditor(project, requireNotNull(id), save, navigate, back)
             "planejamento" -> PlanningRouter(route, project, save, navigate, back)
             "obra" -> ProjectEditor(project) { save(it); back() }
             "etapa" -> {
@@ -53,7 +55,8 @@ internal fun EditorScreen(
             "compra" -> {
                 val existing = project.purchases.firstOrNull { it.id == id }
                 val draftId = rememberSaveable { newId() }
-                val order = existing ?: remember(draftId) { Purchase(id = draftId) }
+                val order = existing ?: remember(draftId) { Purchase(id = draftId,
+                    stageId = parts.getOrNull(2)?.takeIf { requested -> project.stages.any { it.id == requested } }) }
                 val onDelete = if (existing != null) ({
                     require(project.payments.none { it.kind == CostKind.MATERIAL && it.targetId == order.id }) {
                         "Exclua ou transfira os pagamentos vinculados antes de remover esta compra."
@@ -707,7 +710,7 @@ internal fun Field(
 }
 
 @Composable
-private fun Check(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+internal fun Check(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked, onCheckedChange = null)

@@ -350,7 +350,7 @@ private enum class StageView(val label: String) {
 @Composable
 internal fun StageList(project: Project, total: Balance, today: LocalDate, add: () -> Unit, edit: (String) -> Unit,
     complete: (CostKind, String) -> Unit, changeScale: (GanttScale) -> Unit,
-    openCost: (CostKind, String) -> Unit, reviewPaid: (CostKind, String) -> Unit) {
+    openCost: (CostKind, String) -> Unit, reviewPaid: (CostKind, String) -> Unit, navigate: (String) -> Unit) {
     var view by rememberSaveable { mutableStateOf(StageView.LIST) }
     val chartScroll = rememberScrollState()
     val spend = remember(project, total) { LaborSpendCalendar(project, total) }
@@ -367,7 +367,7 @@ internal fun StageList(project: Project, total: Balance, today: LocalDate, add: 
             Box(if (view == StageView.GANTT) Modifier.fillMaxWidth().height(ganttHeight) else Modifier.weight(1f)) {
                 when (view) {
                     StageView.LIST -> StageTable(project, total, today, edit, complete, reviewPaid)
-                    StageView.GANTT -> StageGantt(project, spend, today, chartScroll, edit, project.ganttScale, changeScale)
+                    StageView.GANTT -> StageGantt(project, spend, today, chartScroll, edit, project.ganttScale, changeScale, navigate)
                     StageView.SPEND -> WeeklyDisbursementScreen(project, today, openCost)
                 }
             }

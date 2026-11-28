@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -23,13 +24,15 @@ internal fun GanttHelp(close: () -> Unit) {
                 Text("A escala automática compacta as semanas. Ao escolher Dias, as colunas se ampliam para detalhar as datas. Trocar a escala restaura o ajuste automático.")
                 Text("Ajustar mostra o período completo. Use − e + para ampliar; Ir para hoje centraliza a data atual. Deslize as barras para percorrer o período.")
                 Text("Toque nas barras para consultar datas, materiais e pagamentos. Toque no nome da etapa para editar. Semanas do Gantt seguem o calendário ISO; o calendário financeiro fecha na sexta-feira.")
+                Text("Toque em + Mat./serv. ou na barra roxa para abrir as entregas de cada compra na linha do tempo. Losango vazio: previsão. Losango verde: recebimento registrado. A lista permite editar entrega, abrir a compra e consultar pagamentos e parcelas.")
             }
         }, confirmButton = { TextButton(onClick = close) { Text("Entendi") } })
 }
 
 @Composable
-internal fun GanttStageDetails(row: GanttRow, progress: StageProgress, today: java.time.LocalDate,
-    close: () -> Unit, edit: () -> Unit) {
+internal fun GanttStageDetails(project: Project, row: GanttRow, progress: StageProgress, today: java.time.LocalDate,
+    close: () -> Unit, edit: () -> Unit, navigate: (String) -> Unit, showMaterials: () -> Unit) {
+    val balance = remember(project) { Balance(project) }
     AlertDialog(onDismissRequest = close, modifier = Modifier.testTag("gantt-details"),
         title = { Text(row.stage.name, style = MaterialTheme.typography.titleMedium) },
         text = {
@@ -49,11 +52,10 @@ internal fun GanttStageDetails(row: GanttRow, progress: StageProgress, today: ja
                 HorizontalDivider()
                 Text("Materiais e serviços", fontWeight = FontWeight.Bold, color = MaterialArrival)
                 if (row.deliveries.isEmpty()) Text("Nenhum material ou serviço vinculado a esta etapa.")
-                row.deliveries.forEach { item ->
-                    Text(item.name, fontWeight = FontWeight.SemiBold)
-                    Text(item.nature.label, style = MaterialTheme.typography.labelSmall)
-                    Text("Previsão: ${item.expected.dateOr()} · ${if (item.nature == CostNature.SERVICE) "Concluído em" else "Recebido em"}: ${item.received.dateOr()}")
-                    Text("${if (item.nature == CostNature.SERVICE) "Conclusão" else "Recebimento"}: ${item.progress}%")
+                TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") }, modifier = Modifier.testTag("gantt-details-material-list-${row.stage.id}")) { Text("Lista, adicionar e vincular") }
+                TextButton(onClick = showMaterials, modifier = Modifier.testTag("gantt-show-deliveries-${row.stage.id}")) { Text("Ver materiais no Gantt") }
+                project.purchases.filter { it.stageId == row.stage.id }.forEach { order ->
+                    GanttPurchaseCard(project, balance, order, navigate)
                 }
                 HorizontalDivider()
                 Text("Mão de obra: ${row.stage.budget.costText()}", fontWeight = FontWeight.Bold)
