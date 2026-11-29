@@ -17,11 +17,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun GanttInlineHeading(title: String, value: String, color: Color, tag: String, open: () -> Unit) {
+internal fun GanttInlineHeading(title: String, value: String, color: Color, tag: String, link: (() -> Unit)? = null, open: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(28.dp * maxOf(1f, LocalDensity.current.fontScale)).background(color).padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = Navy, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(value, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        if (link != null) TextButton(onClick = link, modifier = Modifier.fillMaxHeight().testTag("$tag-links"), contentPadding = PaddingValues(2.dp)) { Text("Vínculos", style = MaterialTheme.typography.labelSmall) }
         TextButton(onClick = open, modifier = Modifier.fillMaxHeight().testTag(tag), contentPadding = PaddingValues(2.dp)) { Text("Lista +", style = MaterialTheme.typography.labelSmall) }
     }
 }

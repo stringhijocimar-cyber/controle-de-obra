@@ -31,8 +31,10 @@ class StageCriticalPathFlowTest {
         try {
             store.save(project); app.activityRule.scenario.recreate(); tab("Etapas"); tab("Gantt")
             click("gantt-edit-b")
-            app.onNodeWithText("Etapa anterior (término → início)").performScrollTo().performClick()
-            app.onNodeWithText("Preparação").performClick()
+            app.onNodeWithTag("start-links-picker").performScrollTo().performClick()
+            app.onNodeWithTag("dependency-type-LABOR").performClick()
+            app.onNodeWithTag("dependency-option-stage/a").performClick()
+            app.onNodeWithTag("dependency-apply").performClick()
             app.onNodeWithText("Salvar").performSemanticsAction(SemanticsActions.OnClick) { it() }
             val saved = store.load(); assertEquals(listOf("a"), saved.stages.first().predecessorStageIds)
             assertEquals(project.payments, saved.payments); assertEquals("late", saved.stages.first().activities.first().id)

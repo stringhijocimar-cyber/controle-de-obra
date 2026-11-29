@@ -40,6 +40,7 @@ internal fun GanttPurchaseCard(project: Project, balance: Balance, order: Purcha
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { navigate("entrega/${order.id}") }, modifier = Modifier.height(32.dp).testTag("gantt-delivery-links-${order.id}"), contentPadding = PaddingValues(3.dp)) { Text("Vincular mão de obra", fontSize = 11.sp) }
             TextButton(onClick = { navigate("entrega/${order.id}") }, modifier = Modifier.height(32.dp).testTag("gantt-delivery-edit-${order.id}"), contentPadding = PaddingValues(3.dp)) { Text("Editar entrega", fontSize = 11.sp) }
             TextButton(onClick = { navigate("compra/${order.id}") }, modifier = Modifier.height(32.dp).testTag("gantt-purchase-edit-${order.id}"), contentPadding = PaddingValues(3.dp)) { Text("Compra e itens", fontSize = 11.sp) }
             TextButton(onClick = { navigate("custo/MATERIAL/${order.id}") }, modifier = Modifier.height(32.dp).testTag("gantt-payments-${order.id}"), contentPadding = PaddingValues(3.dp)) { Text("Pagamentos", fontSize = 11.sp) }

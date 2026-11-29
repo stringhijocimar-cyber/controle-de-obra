@@ -22,14 +22,23 @@ internal fun PurchaseDeliveryEditor(project: Project, id: String, save: (Project
     var received by rememberSaveable(id) { mutableStateOf(order.receivedDate.dateText()) }
     var progress by rememberSaveable(id) { mutableStateOf(order.receivedPercent.toString()) }
     val total = remember(project) { Balance(project) }
+    val targetOptions = remember(project) { project.deliveryTargetOptions().associateBy { it.key } }
+    var targetKeys by rememberSaveable(id) { mutableStateOf(ArrayList(project.deliveryLaborTargets(id).map { it.key })) }
     fun persist() {
         val percent = progress.toIntOrNull() ?: throw IllegalArgumentException("Informe o recebimento de 0 a 100%.")
-        save(project.applyPurchaseDelivery(PurchaseDeliveryChange(id, parseDate(expected), parseDate(received), percent)))
+        val targets = targetKeys.map { key ->
+            val option = requireNotNull(targetOptions[key]) { "Vínculo de mão de obra indisponível." }
+            DeliveryLaborTarget(requireNotNull(option.stageId), option.previousActivity?.activityId)
+        }
+        save(project.applyPurchaseDelivery(PurchaseDeliveryChange(id, parseDate(expected), parseDate(received), percent))
+            .linkDeliveryToLabor(id, targets))
     }
     Form(save = { persist(); back() }) {
         Heading(order.name, order.nature.label)
         Detail("Etapa: ${project.stages.firstOrNull { it.id == order.stageId }?.name ?: "Sem vínculo"}")
         if (order.supplier.isNotBlank()) Detail(order.supplier)
+        DeliveryLaborFields(project, targetKeys) { targetKeys = ArrayList(it) }
+        HorizontalDivider()
         CalendarField(if (service) "Conclusão prevista" else "Entrega prevista", expected, { expected = it })
         Check(if (service) "Serviço concluído integralmente" else "Recebido integralmente",
             received.isNotBlank() || progress.toIntOrNull() == 100) { complete ->

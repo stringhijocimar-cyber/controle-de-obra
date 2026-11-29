@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.obracontrol.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 315
-        versionName = "2.15.1"
+        versionCode = 316
+        versionName = "2.16.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

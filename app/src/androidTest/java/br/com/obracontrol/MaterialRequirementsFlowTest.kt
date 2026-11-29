@@ -59,7 +59,9 @@ class MaterialRequirementsFlowTest {
             assertEquals(p.purchases, saved.purchases); assertEquals(Balance(p).total, Balance(saved).total)
             val backups = PortableBackup(DocumentFiles(app.activity)); val out = ByteArrayOutputStream()
             backups.write(out, saved); assertEquals(saved, backups.read(ByteArrayInputStream(out.toByteArray())))
-            app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0); click("gantt-materials-toggle-s")
+            app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0)
+            val materials = app.onNodeWithTag("gantt-materials-toggle-s", useUnmergedTree = true)
+            if (materials.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Lista fechada") click("gantt-materials-toggle-s")
             app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0)
             app.onNodeWithTag("gantt-dependencies").assert(hasContentDescription("2 vínculos entrega/início", substring = true))
             screenshot("Gantt-Entrega-Mao-Obra-Celular-2.14.0.png")
@@ -109,8 +111,11 @@ class MaterialRequirementsFlowTest {
     }
 
     private fun selectDelivery(name: String) {
-        app.onNodeWithText("Entrega necessária para a mão de obra").performScrollTo().performClick()
-        app.onNodeWithText(name, substring = true).performClick()
+        app.onNodeWithTag("start-links-picker").performScrollTo().performClick()
+        app.onNodeWithTag(if (name == "Estrutura metálica") "dependency-type-MATERIAL" else "dependency-type-SERVICE").performClick()
+        app.onNodeWithTag("dependency-options").performScrollToNode(hasText(name))
+        app.onNodeWithText(name).performClick()
+        app.onNodeWithTag("dependency-apply").performClick()
     }
     private fun save() {
         app.onNodeWithText("Salvar").performSemanticsAction(SemanticsActions.OnClick) { it() }; app.waitForIdle()

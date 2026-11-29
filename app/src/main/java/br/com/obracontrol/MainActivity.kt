@@ -298,6 +298,7 @@ private fun editorTitle(route: String): String = when (route.substringBefore('/'
     "atividades-novas" -> "Adicionar atividades"
     "materiais-etapa" -> "Materiais da etapa"
     "entrega" -> "Entrega e recebimento"
+    "vinculos" -> "Vínculos do cronograma"
     "conferir-pagamentos" -> "Conferência dos pagamentos"
     "parcelas" -> "Parcelas da compra"
     "planejamento" -> "Planejamento e orçamento"

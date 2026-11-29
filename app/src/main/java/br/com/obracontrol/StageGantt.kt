@@ -96,7 +96,25 @@ internal fun StageGantt(
     fun openLinked(route: String) {
         if (route.startsWith("materiais-etapa/")) { selectedStage = null; expand(route.substringAfter('/')) }
         if (route.startsWith("mao-obra/")) { selectedStage = null; expandLabor(route.substringAfter('/')) }
+        if (route.startsWith("vinculos/")) { selectedStage = null; expandLabor(route.split('/')[1]) }
         navigate(route)
+    }
+    val deliveryBindings = remember(project.stages) { buildMap {
+        project.stages.forEach { stage ->
+            stage.requiredPurchaseIds.forEach { id -> put("${id.length}:$id${stageOptionKey(stage.id)}", DeliveryLaborTarget(stage.id)) }
+            stage.activities.forEach { activity -> activity.requiredPurchaseIds.forEach { id ->
+                val target = DeliveryLaborTarget(stage.id, activity.id)
+                put("${id.length}:$id${target.key}", target)
+            } }
+        }
+    } }
+    var previousBindings by rememberSaveable { mutableStateOf(ArrayList(deliveryBindings.keys)) }
+    LaunchedEffect(deliveryBindings) {
+        deliveryBindings.filterKeys { it !in previousBindings }.values.forEach { target ->
+            expand(target.stageId)
+            if (target.activityId != null) expandLabor(target.stageId)
+        }
+        previousBindings = ArrayList(deliveryBindings.keys)
     }
     val detailRows = remember(project, spend, today) { project.ganttRows(today, spend) }
     fun selectScale(next: GanttScale) { zoomName = GanttZoom.AUTO.name; zoomAnchor = 0f; changeScale(next) }
@@ -114,6 +132,8 @@ internal fun StageGantt(
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
             if (!fullScreen && project.unlinkedMaterials > 0) Text("${project.unlinkedMaterials} material(is)/serviço(s) sem etapa vinculada.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Amber)
+            if (deliveryBindings.isNotEmpty()) Text("${deliveryBindings.size} vínculo(s) entrega → mão de obra · Abra materiais e atividades para ver as setas.",
+                Modifier.padding(horizontal = 16.dp).testTag("gantt-delivery-link-summary"), style = MaterialTheme.typography.labelSmall, color = Green)
             Box(Modifier.weight(1f)) {
                 StageGanttChart(project, spend, today, scroll, { fullScreen = false; edit(it) }, scale, listState,
                     GanttZoom.valueOf(zoomName), zoomAnchor, { next, anchor -> zoomAnchor = anchor; zoomName = next.name },
@@ -290,7 +310,7 @@ private fun StageGanttChart(
                                 val activities = schedule.orderedActivities(stage)
                                 item(key = "labor-header-${stage.id}") {
                                     GanttInlineHeading("Mão de obra · ${allocation.rows.size}", stage.budget.costText(), LaborRowTint,
-                                        "gantt-labor-list-${stage.id}") { navigate("mao-obra/${stage.id}") }
+                                        "gantt-labor-list-${stage.id}", link = { navigate("vinculos/${stage.id}") }) { navigate("mao-obra/${stage.id}") }
                                     if (allocation.rows.isNotEmpty()) GanttInlineColumns(labelWidth, laborInfoScroll, Green, true, fontScale)
                                 }
                                 items(activities, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
