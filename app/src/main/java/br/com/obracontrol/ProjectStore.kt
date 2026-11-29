@@ -11,7 +11,7 @@ import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private const val FORMAT_VERSION = 14
+private const val FORMAT_VERSION = 15
 internal const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
 
 internal class ProjectStore(context: Context) {
@@ -81,11 +81,13 @@ internal object ProjectCodec {
             "dueDate" to stage.dueDate.dateText(),
             "progress" to stage.progress,
             "materialWeight" to stage.materialWeight,
+            "requiredPurchaseIds" to JSONArray(stage.requiredPurchaseIds),
             "activities" to array(stage.activities.map { activity -> obj(
                 "id" to activity.id, "name" to activity.name, "costCents" to activity.cost,
                 "progress" to activity.progress, "plannedStart" to activity.plannedStart.dateText(),
                 "plannedEnd" to activity.plannedEnd.dateText(), "actualStart" to activity.actualStart.dateText(),
                 "actualEnd" to activity.actualEnd.dateText(), "notes" to activity.notes,
+                "requiredPurchaseIds" to JSONArray(activity.requiredPurchaseIds),
                 "predecessors" to array(activity.predecessors.map { obj("stageId" to it.stageId, "activityId" to it.activityId) }),
             ) }),
             "notes" to stage.notes,
@@ -151,7 +153,7 @@ internal object ProjectCodec {
         val version = if (root.has("version")) root.getInt("version") else 1
         val project = when (version) {
             1 -> migrateLegacy(root)
-            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, FORMAT_VERSION -> decodeCurrent(root)
+            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, FORMAT_VERSION -> decodeCurrent(root)
             else -> throw IllegalArgumentException("Versão de backup incompatível.")
         }
         project.validate()
@@ -186,11 +188,13 @@ internal object ProjectCodec {
             dueDate = stage.date("dueDate"),
             progress = stage.getInt("progress"),
             materialWeight = stage.optionalInt("materialWeight") ?: 50,
+            requiredPurchaseIds = stage.strings("requiredPurchaseIds"),
             activities = stage.optionalObjects("activities").map { activity -> LaborActivity(
                 id = activity.getString("id"), name = activity.string("name"), cost = activity.cents("costCents"),
                 progress = activity.optionalInt("progress") ?: 0,
                 plannedStart = activity.date("plannedStart"), plannedEnd = activity.date("plannedEnd"),
                 actualStart = activity.date("actualStart"), actualEnd = activity.date("actualEnd"), notes = activity.string("notes"),
+                requiredPurchaseIds = activity.strings("requiredPurchaseIds"),
                 predecessors = activity.optionalObjects("predecessors").map { ActivityRef(it.getString("stageId"), it.getString("activityId")) },
             ) },
             notes = stage.string("notes"),
@@ -325,6 +329,7 @@ internal object ProjectCodec {
         List(items.length()) { items.getJSONObject(it) }
     }
     private fun JSONObject.optionalObjects(key: String) = if (isNull(key)) emptyList() else objects(key)
+    private fun JSONObject.strings(key: String): List<String> = if (isNull(key)) emptyList() else getJSONArray(key).let { values -> List(values.length()) { values.getString(it) } }
     private fun JSONObject.string(key: String) = if (isNull(key)) "" else getString(key)
     private fun JSONObject.date(key: String) = parseDate(string(key))
     private fun JSONObject.optionalInt(key: String): Int? = if (isNull(key)) null else BigDecimal(get(key).toString()).intValueExact()

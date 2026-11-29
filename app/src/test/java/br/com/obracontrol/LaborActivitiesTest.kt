@@ -21,7 +21,7 @@ class LaborActivitiesTest {
         assertTrue(rows.all { it.automatic && it.activity.cost == null })
         assertEquals(40, added.stages.single().laborProgress)
         val json = JSONObject(ProjectCodec.encode(added))
-        assertEquals(14, json.getInt("version"))
+        assertEquals(15, json.getInt("version"))
         assertTrue(json.getJSONArray("stages").getJSONObject(0).getJSONArray("activities").getJSONObject(0).isNull("costCents"))
         assertEquals(added, ProjectCodec.decode(json.toString()))
     }

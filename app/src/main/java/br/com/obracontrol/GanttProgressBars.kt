@@ -11,6 +11,6 @@ internal data class GanttProgressBar(val part: GanttPart, val percent: Double?, 
 
 internal fun GanttRow.progressBars(progress: StageProgress): List<GanttProgressBar> = listOf(
     GanttProgressBar(GanttPart.TOTAL, progress.general, totalPeriod),
-    GanttProgressBar(GanttPart.LABOR, progress.execution.toDouble(), totalPeriod),
+    GanttProgressBar(GanttPart.LABOR, progress.execution.toDouble(), executionPeriod),
     GanttProgressBar(GanttPart.INPUTS, progress.materials, totalPeriod),
 )

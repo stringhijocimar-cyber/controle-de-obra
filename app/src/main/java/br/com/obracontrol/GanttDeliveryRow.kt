@@ -28,15 +28,15 @@ import java.time.LocalDate
 
 @Composable
 internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: LocalDate,
-    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, open: () -> Unit) {
+    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, tagId: String = order.id, open: () -> Unit) {
     val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(if (order.nature == CostNature.MATERIAL) MaterialRowTint else ServiceRowTint), verticalAlignment = Alignment.CenterVertically) {
         GanttItemCells(order.name, listOf(order.forecast.costText(), "${order.receivedPercent}%", order.deliveryExpected.ganttShortDate(),
             order.receivedDate.ganttShortDate(), order.dueDate.ganttShortDate()), labelWidth, infoScroll,
-            if (order.nature == CostNature.MATERIAL) MaterialArrival else Blue, tag = "gantt-delivery-name-${order.id}",
+            if (order.nature == CostNature.MATERIAL) MaterialArrival else Blue, tag = "gantt-delivery-name-$tagId",
             description = "${order.nature.label} ${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Real ${order.receivedDate.dateOr()}", open = open)
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
-            Canvas(Modifier.size(chartWidth, height).testTag("gantt-delivery-${order.id}")
+            Canvas(Modifier.size(chartWidth, height).testTag("gantt-delivery-$tagId")
                 .clickable(onClickLabel = "Editar entrega de ${order.name}", onClick = open).semantics {
                     contentDescription = "${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Recebimento ${order.receivedDate.dateOr()} · ${order.receivedPercent}%"
                 }) {
