@@ -2,6 +2,14 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.16.0 — vínculo material × mão de obra com filtros
+
+- **Vínculos de início** reúne Material, Serviço e Mão de obra na mesma seleção, com filtro por tipo, etapa e busca por nome. Marque vários itens e aplique; trocar os filtros conserva a seleção. Os vínculos herdados da etapa são identificados.
+- A etapa inteira ou uma atividade pode aguardar as entregas de compras já cadastradas. Abrir a entrega também permite **Vincular mão de obra** por etapa ou atividade, inclusive de outra etapa, mantendo a compra original.
+- A linha de mão de obra do Gantt e a lista de atividades têm acesso direto aos vínculos. Novos vínculos de entrega abrem os grupos correspondentes para mostrar as setas; o Gantt indica a quantidade de vínculos cadastrados.
+- Entrega prevista e recebimento real atualizam o início calculado, o caminho crítico, a agenda e o relatório. Anteriores de mão de obra continuam como término → início. Referências inválidas, repetidas e ciclos são recusados.
+- A atualização mantém os valores, rateios, pagamentos, vencimentos informados, IDs, backup formato 16, pacote e assinatura permanente.
+
 ## Versão 2.15.1 — materiais antes da mão de obra no Gantt
 
 - Ordem por etapa: **Total acumulado → Materiais/serviços → Mão de obra**, inclusive em tela cheia, na visão sem datas e no Gantt dos relatórios.

@@ -36,6 +36,7 @@ internal fun EditorScreen(
             "atividades-novas" -> LaborActivitiesBatchEditor(project, requireNotNull(id), save, back)
             "materiais-etapa" -> GanttMaterialsScreen(project, requireNotNull(id), save, navigate, back)
             "entrega" -> PurchaseDeliveryEditor(project, requireNotNull(id), save, navigate, back)
+            "vinculos" -> StartDependenciesScreen(project, requireNotNull(id), parts.getOrNull(2), save, back)
             "planejamento" -> PlanningRouter(route, project, save, navigate, back)
             "obra" -> ProjectEditor(project) { save(it); back() }
             "etapa" -> {
@@ -206,6 +207,9 @@ private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, o
     }
     Form(remove = remove, deletePrompt = "Excluir esta etapa? Compras e registros do diário ficarão sem o vínculo com ela.", save = { save(readFields()) }) {
         Field("Nome da etapa", name, { name = it })
+        StartDependencyFields(project, stage.id, previous = predecessorStageIds, required = requiredPurchaseIds) { previous, deliveries ->
+            predecessorStageIds = ArrayList(previous); requiredPurchaseIds = ArrayList(deliveries)
+        }
         if (stage.activities.isEmpty()) Field("Avanço físico (%)", completion, { completion = it }, KeyboardType.Number)
         else LedgerLine("Avanço pelas atividades", "${stage.laborProgress}%")
         Detail(if (stage.activities.isEmpty()) "Percentual concluído da mão de obra da etapa. Materiais e serviços terceirizados são apurados nas compras vinculadas."
@@ -220,8 +224,6 @@ private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, o
         TextButton(onClick = { submit { openActivities(readFields()) } }, modifier = Modifier.testTag("stage-open-activities-${stage.id}")) { Text("Salvar e abrir atividades de mão de obra") }
         CalendarField("Início previsto", plannedStart, { plannedStart = it })
         CalendarField("Fim previsto", plannedEnd, { plannedEnd = it })
-        StageDependencyFields(project, stage.id, predecessorStageIds) { predecessorStageIds = ArrayList(it) }
-        MaterialRequirementFields(project, requiredPurchaseIds, change = { requiredPurchaseIds = ArrayList(it) })
         if (requiredPurchaseIds.isNotEmpty() || predecessorStageIds.isNotEmpty()) {
             val draft = runCatching { readFields() }.getOrNull()
             val forecast = draft?.let { runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(it, Stage::id))).stagePeriods[it.id] }.getOrNull() }

@@ -39,6 +39,7 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
                 TextButton(onClick = { navigate("atividades-novas/$stageId") }, modifier = Modifier.height(32.dp).testTag("labor-batch-$stageId")) { Text("Adicionar várias") }
                 TextButton(onClick = { navigate("etapa/$stageId") }, modifier = Modifier.height(32.dp).testTag("labor-stage-budget-$stageId")) { Text("Valor da etapa") }
                 TextButton(onClick = { navigate("custo/LABOR/$stageId") }, modifier = Modifier.height(32.dp).testTag("labor-stage-payments-$stageId")) { Text("Pagamentos da etapa") }
+                TextButton(onClick = { navigate("vinculos/$stageId") }, modifier = Modifier.height(32.dp).testTag("labor-start-links-$stageId")) { Text("Vínculos de início") }
                 TextButton(onClick = { navigate("agenda") }, modifier = Modifier.height(32.dp)) { Text("Agenda") }
             }
             Text("Valores em branco recebem o saldo da etapa em partes iguais. Valores próprios são preservados. Os centavos são ajustados no rateio.", fontSize = 11.sp, color = Muted)
@@ -60,6 +61,7 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
                 scroll, LaborRowTint) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { navigate("atividade/$stageId/${activity.id}") }, modifier = Modifier.height(32.dp).testTag("labor-edit-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Editar atividade", fontSize = 11.sp) }
+                    TextButton(onClick = { navigate("vinculos/$stageId/${activity.id}") }, modifier = Modifier.height(32.dp).testTag("labor-links-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Vínculos", fontSize = 11.sp) }
                     TextButton(onClick = { navigate("custo/LABOR/$stageId") }, modifier = Modifier.height(32.dp).testTag("labor-payments-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Pagamentos da etapa", fontSize = 11.sp) }
                 }
             }
@@ -91,7 +93,6 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
     var predecessorKeys by rememberSaveable { mutableStateOf(ArrayList(activity.predecessors.map { it.key })) }
     var requiredPurchaseIds by rememberSaveable { mutableStateOf(ArrayList(activity.requiredPurchaseIds)) }
     val schedule = remember(project) { ActivitySchedule(project) }
-    val forbidden = remember(schedule, stageId, activity.id) { schedule.successorsOf(ActivityRef(stageId, activity.id)) + ActivityRef(stageId, activity.id) }
     fun read() = activity.copy(name = name.trim(), cost = parseMoney(cost), progress = progress.toIntOrNull()
         ?: throw IllegalArgumentException("Informe o avanço de 0 a 100%."), plannedStart = parseDate(start), plannedEnd = parseDate(end),
         actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd), notes = notes.trim(),
@@ -103,6 +104,9 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
         save = { persist(); back() }) {
         Heading(stage.name, "Atividade de mão de obra")
         Field("Nome da atividade", name, { name = it })
+        StartDependencyFields(project, stageId, activity.id, predecessorKeys, requiredPurchaseIds, stage.requiredPurchaseIds) { previous, deliveries ->
+            predecessorKeys = ArrayList(previous); requiredPurchaseIds = ArrayList(deliveries)
+        }
         Field("Valor próprio da atividade (R$)", cost, { cost = it }, KeyboardType.Decimal)
         Detail("Deixe em branco para receber o rateio automático do saldo da etapa. Um valor informado permanece fixo.")
         val preview = runCatching { read() }.getOrNull()?.let { draft -> stage.copy(activities = stage.activities.upsert(draft, LaborActivity::id)).laborAllocation().rows.first { it.activity.id == draft.id } }
@@ -117,21 +121,6 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
         CalendarField("Início previsto da atividade", start, { start = it })
         CalendarField("Fim previsto da atividade", end, { end = it })
         Detail("Sem datas próprias, o Gantt usa o prazo previsto da etapa.")
-        Text("Vínculos término → início", fontWeight = FontWeight.Bold)
-        Detail("A próxima atividade começa no dia seguinte ao término da anterior, respeitando um início próprio mais tarde e mantendo sua duração. A previsão acompanha as alterações da anterior. Datas reais e pagamentos são preservados.")
-        predecessorKeys.forEach { key ->
-            val previous = schedule.nodes.values.firstOrNull { it.ref.key == key }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(previous?.label ?: "Atividade anterior indisponível", Modifier.weight(1f), fontSize = 12.sp)
-                TextButton(onClick = { predecessorKeys = ArrayList(predecessorKeys - key) }) { Text("Remover") }
-            }
-        }
-        val options = schedule.nodes.values.filter { it.ref !in forbidden && it.ref.key !in predecessorKeys }
-        if (options.isNotEmpty() && predecessorKeys.size < 50) Select("Atividade anterior (término → início)", "",
-            listOf("" to "Adicionar vínculo") + options.map { it.ref.key to it.label }) { selected ->
-            if (selected.isNotEmpty() && selected !in predecessorKeys) predecessorKeys = ArrayList(predecessorKeys + selected)
-        }
-        MaterialRequirementFields(project, requiredPurchaseIds, stage.requiredPurchaseIds) { requiredPurchaseIds = ArrayList(it) }
         if (predecessorKeys.isNotEmpty() || requiredPurchaseIds.isNotEmpty() || stage.requiredPurchaseIds.isNotEmpty() || stage.predecessorStageIds.isNotEmpty()) {
             val linkedPeriod = runCatching { read() }.getOrNull()?.let { draft ->
                 runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(stage.copy(

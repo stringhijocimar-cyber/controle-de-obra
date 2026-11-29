@@ -40,8 +40,10 @@ class GanttDependenciesFlowTest {
             click("gantt-labor-toggle-s")
             app.onNodeWithTag("gantt-stage-list").performScrollToNode(hasTestTag("gantt-activity-s-b"))
             app.onNodeWithTag("gantt-activity-s-b").performClick()
-            app.onNodeWithText("Atividade anterior (término → início)").performScrollTo().performClick()
-            app.onNodeWithText("Instalações elétricas / Caixas e dutos").performClick()
+            app.onNodeWithTag("start-links-picker").performScrollTo().performClick()
+            app.onNodeWithTag("dependency-type-LABOR").performClick()
+            app.onNodeWithTag("dependency-option-${ActivityRef("s", "a").rowKey}").performClick()
+            app.onNodeWithTag("dependency-apply").performClick()
             // A successor is excluded; cycles cannot be chosen in the picker.
             app.onNodeWithText("Salvar").performSemanticsAction(SemanticsActions.OnClick) { it() }
             app.waitUntil(5_000) { app.onAllNodesWithTag("gantt-stage-list").fetchSemanticsNodes().isNotEmpty() }
