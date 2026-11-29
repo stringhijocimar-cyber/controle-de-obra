@@ -56,7 +56,9 @@ class LaborActivitiesFlowTest {
             app.onNodeWithTag("labor-table-list").performScrollToNode(hasTestTag("labor-edit-${tasks.first().id}"))
             app.onNodeWithTag("labor-edit-${tasks.first().id}").performClick()
             app.onNodeWithText("Valor próprio da atividade (R$)").performScrollTo().performTextReplacement("200,00")
-            app.onNodeWithText("Atividade concluída").performScrollTo().performClick()
+            app.onNodeWithText("Atividade concluída").performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+                .assertIsOn()
             saveForm()
             val saved = store.load()
             assertEquals(listOf(20_000L, 50_000L, 50_000L), saved.stages.single().laborAllocation().rows.map { it.amount })
