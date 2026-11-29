@@ -45,15 +45,20 @@ internal fun DependencyPicker(
     var picked by rememberSaveable { mutableStateOf(ArrayList(selected)) }
     val type = DependencyType.entries.firstOrNull { it.name == typeName }
     val filtered = options.filteredDependencies(type, stageId, search)
-    val stages = options.distinctBy { it.stageId }.map { (it.stageId ?: NO_DEPENDENCY_STAGE) to it.stageName }
+    val stages = options.filter { type == null || it.type == type }.distinctBy { it.stageId }
+        .map { (it.stageId ?: NO_DEPENDENCY_STAGE) to it.stageName }
     val byKey = options.associateBy { it.key }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focus = LocalFocusManager.current
-    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    fun hideKeyboard() { keyboard?.hide(); focus.clearFocus() }
+    fun chooseType(value: DependencyType?) {
+        typeName = value?.name.orEmpty()
+        if (stageId.isNotBlank() && options.none { (value == null || it.type == value) && (it.stageId ?: NO_DEPENDENCY_STAGE) == stageId }) stageId = ""
+    }
     val limitError = if (limitStartLinks && (picked.count { byKey[it]?.purchaseId != null } > 50 ||
             picked.count { byKey[it]?.type == DependencyType.LABOR } > 50)) "Use até 50 entregas e 50 anteriores por cadastro." else null
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val keyboard = LocalSoftwareKeyboardController.current
+        val focus = LocalFocusManager.current
+        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        fun hideKeyboard() { keyboard?.hide(); focus.clearFocus() }
         Surface(Modifier.padding(12.dp).widthIn(max = 720.dp).fillMaxWidth()
             .height((LocalConfiguration.current.screenHeightDp * 0.88f).dp).imePadding().testTag("dependency-picker"),
             shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
@@ -63,9 +68,9 @@ internal fun DependencyPicker(
                 if (!keyboardOpen && (limitStartLinks || options.map { it.type }.distinct().size > 1)) {
                     Text("Tipo", style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = type == null, onClick = { typeName = "" }, label = { Text("Todos") }, modifier = Modifier.testTag("dependency-type-ALL"))
+                        FilterChip(selected = type == null, onClick = { chooseType(null) }, label = { Text("Todos") }, modifier = Modifier.testTag("dependency-type-ALL"))
                         DependencyType.entries.forEach { value ->
-                            FilterChip(selected = type == value, onClick = { typeName = value.name },
+                            FilterChip(selected = type == value, onClick = { chooseType(value) },
                                 label = { Text(value.label, color = value.color) }, modifier = Modifier.testTag("dependency-type-${value.name}"))
                         }
                     }
