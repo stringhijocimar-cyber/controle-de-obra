@@ -1,6 +1,5 @@
 package br.com.obracontrol
 
-import java.time.LocalDate
 import java.util.ArrayDeque
 
 internal data class ActivityRef(val stageId: String, val activityId: String) {
@@ -13,12 +12,13 @@ internal data class ScheduledActivity(val ref: ActivityRef, val stage: Stage, va
 
 /** Every edge is finish-to-start. Raw dates remain the user's baseline. */
 internal class ActivitySchedule(val project: Project) {
+    private val purchasesById = project.purchases.associateBy { it.id }
     val nodes = project.stages.flatMap { stage -> stage.activities.map { ScheduledActivity(ActivityRef(stage.id, it.id), stage, it) } }
         .associateBy { it.ref }
     val periods: Map<ActivityRef, GanttPeriod?>
     val stagePeriods: Map<String, GanttPeriod?>
     init {
-        project.stages.forEach { project.materialAvailability(it) }
+        project.stages.forEach { project.materialAvailability(it, byId = purchasesById) }
         val successors = nodes.keys.associateWith { mutableListOf<ActivityRef>() }
         val remaining = nodes.mapValues { (_, node) ->
             val refs = node.activity.predecessors
@@ -35,7 +35,7 @@ internal class ActivitySchedule(val project: Project) {
         while (queue.isNotEmpty()) {
             val ref = queue.removeFirst(); val node = nodes.getValue(ref)
             val baseline = node.activity.planned(node.stage)
-            val materials = project.materialAvailability(node.stage, node.activity)
+            val materials = project.materialAvailability(node.stage, node.activity, purchasesById)
             val dates = node.activity.predecessors.map { previous -> nodes.getValue(previous).activity.actualEnd ?: result[previous]?.end }
             result[ref] = if (dates.any { it == null } || (materials.purchases.isNotEmpty() && materials.date == null)) null
                 else constrainedPeriod(baseline, listOfNotNull(materials.date, dates.filterNotNull().maxOrNull()?.let {
@@ -50,7 +50,7 @@ internal class ActivitySchedule(val project: Project) {
         periods = result
         stagePeriods = project.stages.associate { stage ->
             val baseline = stage.plannedStart?.let { start -> stage.plannedEnd?.let { GanttPeriod(start, it) } }
-            val materials = project.materialAvailability(stage)
+            val materials = project.materialAvailability(stage, byId = purchasesById)
             val children = stage.activities.map { periods[ActivityRef(stage.id, it.id)] }
             val period = when {
                 !stage.hasRequiredDeliveries -> baseline
@@ -65,7 +65,7 @@ internal class ActivitySchedule(val project: Project) {
     fun period(stageId: String, activityId: String) = periods[ActivityRef(stageId, activityId)]
     fun previousText(activity: LaborActivity): String = activity.predecessors.joinToString("; ") { nodes.getValue(it).label }
     fun dependencyText(stage: Stage, activity: LaborActivity): String = listOf(previousText(activity),
-        project.materialAvailability(stage, activity).purchases.joinToString("; ") { "Entrega: ${it.name}" })
+        project.materialAvailability(stage, activity, purchasesById).purchases.joinToString("; ") { "Entrega: ${it.name}" })
         .filter(String::isNotBlank).joinToString("; ")
     fun successorsOf(ref: ActivityRef): Set<ActivityRef> {
         val found = mutableSetOf<ActivityRef>(); val queue = ArrayDeque<ActivityRef>(); queue.add(ref)

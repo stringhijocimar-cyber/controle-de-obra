@@ -24,13 +24,13 @@ internal fun Purchase.availabilityText(): String = when {
     else -> "${receivedPercent}% recebido · previsão ${deliveryExpected.dateOr()}"
 }
 
-internal fun Project.materialAvailability(stage: Stage, activity: LaborActivity? = null): MaterialAvailability {
+internal fun Project.materialAvailability(stage: Stage, activity: LaborActivity? = null,
+    byId: Map<String, Purchase> = purchases.associateBy { it.id }): MaterialAvailability {
     fun checked(ids: List<String>) {
         require(ids.size <= 50 && ids.distinct().size == ids.size) { "Use até 50 entregas necessárias, sem repetir." }
     }
     checked(stage.requiredPurchaseIds)
     activity?.let { checked(it.requiredPurchaseIds) }
-    val byId = purchases.associateBy { it.id }
     return MaterialAvailability((stage.requiredPurchaseIds + activity?.requiredPurchaseIds.orEmpty()).distinct().map {
         requireNotNull(byId[it]) { "Uma entrega necessária à mão de obra não existe mais." }
     })
