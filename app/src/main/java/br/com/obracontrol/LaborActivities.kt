@@ -7,6 +7,7 @@ internal data class LaborActivity(
     val id: String = newId(), val name: String = "", val cost: Long? = null,
     val progress: Int = 0, val plannedStart: LocalDate? = null, val plannedEnd: LocalDate? = null,
     val actualStart: LocalDate? = null, val actualEnd: LocalDate? = null, val notes: String = "",
+    val predecessors: List<ActivityRef> = emptyList(),
 ) {
     fun validate() {
         require(name.isNotBlank()) { "Informe o nome da atividade." }
@@ -75,7 +76,7 @@ internal fun Project.recordLaborActivities(stageId: String, incoming: List<Labor
 internal fun Project.removeLaborActivity(stageId: String, activityId: String): Project {
     val stage = requireNotNull(stages.firstOrNull { it.id == stageId }) { "Etapa não encontrada." }
     val next = stage.copy(activities = stage.activities.filterNot { it.id == activityId }).synchronizedLabor()
-    return copy(stages = stages.upsert(next, Stage::id)).also { it.validate() }
+    return copy(stages = stages.upsert(next, Stage::id)).withoutDanglingActivityLinks().also { it.validate() }
 }
 
 internal fun Stage.synchronizedLabor(): Stage {

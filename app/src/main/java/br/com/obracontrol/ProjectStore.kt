@@ -11,7 +11,7 @@ import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private const val FORMAT_VERSION = 13
+private const val FORMAT_VERSION = 14
 internal const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
 
 internal class ProjectStore(context: Context) {
@@ -86,6 +86,7 @@ internal object ProjectCodec {
                 "progress" to activity.progress, "plannedStart" to activity.plannedStart.dateText(),
                 "plannedEnd" to activity.plannedEnd.dateText(), "actualStart" to activity.actualStart.dateText(),
                 "actualEnd" to activity.actualEnd.dateText(), "notes" to activity.notes,
+                "predecessors" to array(activity.predecessors.map { obj("stageId" to it.stageId, "activityId" to it.activityId) }),
             ) }),
             "notes" to stage.notes,
         ) }),
@@ -150,7 +151,7 @@ internal object ProjectCodec {
         val version = if (root.has("version")) root.getInt("version") else 1
         val project = when (version) {
             1 -> migrateLegacy(root)
-            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, FORMAT_VERSION -> decodeCurrent(root)
+            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, FORMAT_VERSION -> decodeCurrent(root)
             else -> throw IllegalArgumentException("Versão de backup incompatível.")
         }
         project.validate()
@@ -190,6 +191,7 @@ internal object ProjectCodec {
                 progress = activity.optionalInt("progress") ?: 0,
                 plannedStart = activity.date("plannedStart"), plannedEnd = activity.date("plannedEnd"),
                 actualStart = activity.date("actualStart"), actualEnd = activity.date("actualEnd"), notes = activity.string("notes"),
+                predecessors = activity.optionalObjects("predecessors").map { ActivityRef(it.getString("stageId"), it.getString("activityId")) },
             ) },
             notes = stage.string("notes"),
         ) },
@@ -368,6 +370,7 @@ internal fun Project.validate() {
     val linked = workPlans.flatMap { it.stages }.mapNotNull { it.linkedStageId }
     require(linked.distinct().size == linked.size) { "Uma etapa de execução só pode estar vinculada a uma etapa de planejamento." }
     stages.forEach(Stage::validate)
+    ActivitySchedule(this)
     purchases.forEach { order ->
         require(order.name.isNotBlank()) { "Informe o nome da compra." }
         require(order.receivedProgress == null || order.receivedProgress in 0..100) { "O recebimento deve estar entre 0% e 100%." }

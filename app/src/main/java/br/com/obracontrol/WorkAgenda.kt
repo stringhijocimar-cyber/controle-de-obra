@@ -34,6 +34,7 @@ internal data class AgendaEntry(
 internal class WorkAgenda(project: Project, balance: Balance, val today: LocalDate) {
     val cutoff: LocalDate = today.plusDays(7)
     val entries: List<AgendaEntry> = buildList {
+        val schedule = ActivitySchedule(project)
         project.stages.filter { it.laborProgress < 100 }.forEach { stage ->
             add(AgendaEntry(stage.id, AgendaKind.STAGE, stage.name, stage.plannedEnd,
                 detail = "${stage.status} · ${stage.laborProgress}% concluído"))
@@ -42,7 +43,7 @@ internal class WorkAgenda(project: Project, balance: Balance, val today: LocalDa
             add(AgendaEntry(order.id, AgendaKind.DELIVERY, order.name, order.deliveryExpected, detail = order.supplier))
         }
         project.stages.forEach { stage -> stage.activities.filter { it.progress < 100 }.forEach { activity ->
-            add(AgendaEntry(stage.id, AgendaKind.ACTIVITY, activity.name, activity.planned(stage)?.end,
+            add(AgendaEntry(stage.id, AgendaKind.ACTIVITY, activity.name, schedule.period(stage.id, activity.id)?.end,
                 detail = "${stage.name} · ${activity.progress}% concluído", activityId = activity.id))
         } }
         CostPaymentCalendar(project).pending.forEach { payment ->

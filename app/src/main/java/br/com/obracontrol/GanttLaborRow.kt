@@ -27,18 +27,13 @@ import java.time.LocalDate
 
 @Composable
 internal fun GanttLaborRow(stage: Stage, row: LaborAllocationRow, timeline: GanttTimeline, today: LocalDate,
-    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, edit: () -> Unit) {
+    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, period: GanttPeriod?, previous: String, edit: () -> Unit) {
     val activity = row.activity
-    val height = 92.dp * maxOf(1f, LocalDensity.current.fontScale)
-    val period = activity.planned(stage)
+    val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(LaborRowTint), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(labelWidth).clickable(onClickLabel = "Editar atividade", onClick = edit)
-            .padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(activity.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(row.amount.costText(), color = Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            Text("${if (row.automatic) "Rateado" else if (activity.cost != null) "Informado" else "Sem valor"} · ${activity.progress}%", color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text(period?.dates() ?: "Prazo a definir", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        GanttItemCells(activity.name, listOf(row.amount.costText(), "${activity.progress}%", period?.start.ganttShortDate(),
+            period?.end.ganttShortDate(), previous.ifBlank { "—" }), labelWidth, infoScroll, Green,
+            description = "${activity.name} · ${row.amount.costText()} · ${if (row.automatic) "Rateado" else "Informado"} · ${period?.dates() ?: UNDEFINED} · Anteriores: ${previous.ifBlank { "Nenhuma" }}", open = edit)
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
             Canvas(Modifier.size(chartWidth, height).testTag("gantt-activity-${stage.id}-${activity.id}")
                 .clickable(onClickLabel = "Editar ${activity.name}", onClick = edit).semantics {
@@ -52,7 +47,7 @@ internal fun GanttLaborRow(stage: Stage, row: LaborAllocationRow, timeline: Gant
                     val left = size.width * timeline.axis.boundary(it.start)
                     val right = size.width * timeline.axis.boundary(it.end.plusDays(1))
                     val width = (right - left).coerceAtLeast(1.dp.toPx())
-                    val top = size.height * 0.4f
+                    val top = (size.height - 10.dp.toPx()) / 2f
                     drawRoundRect(Green.copy(alpha = 0.18f), Offset(left, top), Size(width, 10.dp.toPx()), CornerRadius(3.dp.toPx()))
                     if (activity.progress > 0) drawRoundRect(Green, Offset(left, top), Size(width * activity.progress / 100f, 10.dp.toPx()), CornerRadius(3.dp.toPx()))
                 }

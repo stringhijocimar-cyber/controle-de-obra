@@ -28,18 +28,13 @@ import java.time.LocalDate
 
 @Composable
 internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: LocalDate,
-    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, open: () -> Unit) {
-    val height = 88.dp * maxOf(1f, LocalDensity.current.fontScale)
+    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, open: () -> Unit) {
+    val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(if (order.nature == CostNature.MATERIAL) MaterialRowTint else ServiceRowTint), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(labelWidth).clickable(onClickLabel = "Editar entrega", onClick = open)
-            .padding(start = 14.dp, end = 8.dp).testTag("gantt-delivery-name-${order.id}"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(order.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${order.nature.label} · ${stagePercent(order.receivedPercent.toDouble())}",
-                style = MaterialTheme.typography.labelSmall, color = MaterialArrival, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Prev.: ${order.deliveryExpected.dateOr()}", style = MaterialTheme.typography.labelSmall, color = Muted)
-            if (order.receivedDate != null) Text("Real: ${order.receivedDate.dateText()}", style = MaterialTheme.typography.labelSmall, color = Green)
-        }
+        GanttItemCells(order.name, listOf(order.forecast.costText(), "${order.receivedPercent}%", order.deliveryExpected.ganttShortDate(),
+            order.receivedDate.ganttShortDate(), "Pagamento: ${order.dueDate.dateOr()}"), labelWidth, infoScroll,
+            if (order.nature == CostNature.MATERIAL) MaterialArrival else Blue, tag = "gantt-delivery-name-${order.id}",
+            description = "${order.nature.label} ${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Real ${order.receivedDate.dateOr()}", open = open)
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
             Canvas(Modifier.size(chartWidth, height).testTag("gantt-delivery-${order.id}")
                 .clickable(onClickLabel = "Editar entrega de ${order.name}", onClick = open).semantics {

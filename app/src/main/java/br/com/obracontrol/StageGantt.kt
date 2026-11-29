@@ -139,6 +139,9 @@ private fun StageGanttChart(
 ) {
     val stages = project.stages
     val balance = remember(project) { Balance(project) }
+    val schedule = remember(project) { ActivitySchedule(project) }
+    val laborInfoScroll = rememberScrollState()
+    val materialInfoScroll = rememberScrollState()
     val evolution = remember(project) { stages.associate { it.id to project.stageProgress(it) } }
     val rows = remember(project, spend, today) { project.ganttRows(today, spend) }
     val axis = remember(rows) { GanttAxis.from(rows) }
@@ -155,21 +158,23 @@ private fun StageGanttChart(
                     Heading(row.stage.name, "Datas a definir")
                     StageProgressReadout(row.stage.id, evolution.getValue(row.stage.id), bars = true,
                         materialAction = { toggleMaterials(row.stage.id) }, expanded = row.stage.id in expandedStages,
-                        laborAction = { toggleLabor(row.stage.id) }, laborExpanded = row.stage.id in expandedLaborStages)
-                    LedgerLine("Mão de obra", row.stage.budget.costText())
-                    TextButton(onClick = { inspect(row.stage.id) }) { Text("Detalhes da etapa") }
-                    if (row.stage.id in expandedLaborStages) {
+                        laborAction = { toggleLabor(row.stage.id) }, laborExpanded = row.stage.id in expandedLaborStages,
+                        afterPart = { part ->
+                    if (part == "execution" && row.stage.id in expandedLaborStages) {
                         TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-labor-list-${row.stage.id}")) { Text("Atividades de mão de obra") }
                         row.stage.laborAllocation().rows.forEach { allocation ->
                             TextButton(onClick = { navigate("atividade/${row.stage.id}/${allocation.activity.id}") }) { Text("${allocation.activity.name} · ${allocation.amount.costText()} · ${allocation.activity.progress}%") }
                         }
                     }
-                    if (row.stage.id in expandedStages) {
+                    if (part == "materials" && row.stage.id in expandedStages) {
                         TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") }) { Text("Lista, adicionar e vincular") }
                         project.purchases.filter { it.stageId == row.stage.id }.forEach { order ->
                             GanttPurchaseCard(project, balance, order, navigate)
                         }
                     }
+                    })
+                    LedgerLine("Mão de obra", row.stage.budget.costText())
+                    TextButton(onClick = { inspect(row.stage.id) }) { Text("Detalhes da etapa") }
                     TextButton(onClick = { edit(row.stage.id) }) { Text("Editar etapa") }
                 }
             }
@@ -186,9 +191,9 @@ private fun StageGanttChart(
         val viewport = (maxWidth - labelWidth).value
         val automatic = timeline.automaticWidth(viewport)
         val chartWidth = zoom.width(viewport, timeline.preferredWidth, automatic).dp
-        val compactHeight = when (scale) { GanttScale.DAYS -> 104f; GanttScale.WEEKS -> 84f; GanttScale.MONTHS -> 80f }
-        val readableHeight = if (density.fontScale > 1.3f) maxOf(compactHeight, 104f) else compactHeight
-        val rowHeight = (readableHeight * maxOf(1f, density.fontScale)).dp
+        val fontScale = maxOf(1f, density.fontScale)
+        val totalHeight = (if (density.fontScale > 1.3f) 56f else if (scale == GanttScale.DAYS) 40f else 36f).dp * fontScale
+        val laneHeight = (if (density.fontScale > 1.3f || scale == GanttScale.DAYS) 32f else 24f).dp * fontScale
         LaunchedEffect(zoom, zoomAnchor, chartWidth) {
             zoomAnchor?.let { anchor ->
                 withFrameNanos { }
@@ -229,62 +234,64 @@ private fun StageGanttChart(
                             DateAxis(timeline, chartWidth, headerHeight, scroll)
                         }
                     }
+                    Box(Modifier.weight(1f)) {
                     LazyColumn(Modifier.fillMaxSize().testTag("gantt-stage-list"), state = listState) {
                         rows.forEachIndexed { index, row ->
-                            item(key = row.stage.id) {
-                                val stage = row.stage
-                                val overdue = stage.laborProgress < 100 && stage.plannedEnd?.let { it < today } == true
-                                Row(
-                                    Modifier.fillMaxWidth().height(rowHeight).testTag("gantt-row-${stage.id}")
-                                        .background(if (index % 2 == 0) Color.White else Mist),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    GanttStageCells(row, evolution.getValue(stage.id), columns, rowHeight, overdue,
-                                        { edit(stage.id) }, { toggleLabor(stage.id) }, stage.id in expandedLaborStages,
-                                        { toggleMaterials(stage.id) }, stage.id in expandedStages)
-                                    Box(Modifier.weight(1f).horizontalScroll(scroll)) {
-                                        Box(Modifier.size(chartWidth, rowHeight)) {
-                                            StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, rowHeight) { inspect(stage.id) }
-                                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(rowHeight / 3)
-                                                .clickable(onClickLabel = "Abrir ou fechar materiais e serviços", role = Role.Button) { toggleMaterials(stage.id) }
-                                                .testTag("gantt-material-lane-${stage.id}").semantics {
-                                                    contentDescription = "Materiais e serviços de ${stage.name}"
-                                                    stateDescription = if (stage.id in expandedStages) "Lista aberta" else "Lista fechada"
-                                                })
+                            val stage = row.stage
+                            fun lane(part: GanttPart) {
+                                item(key = "stage/${stage.id}/${part.key}") {
+                                    val height = if (part == GanttPart.TOTAL) totalHeight else laneHeight
+                                    val expanded = if (part == GanttPart.LABOR) stage.id in expandedLaborStages else stage.id in expandedStages
+                                    val toggle = { if (part == GanttPart.LABOR) toggleLabor(stage.id) else toggleMaterials(stage.id) }
+                                    Row(Modifier.fillMaxWidth().height(height)
+                                        .testTag(if (part == GanttPart.TOTAL) "gantt-row-${stage.id}" else "gantt-lane-${part.key}-${stage.id}")
+                                        .background(if (index % 2 == 0) Color.White else Mist), verticalAlignment = Alignment.CenterVertically) {
+                                        GanttStageLaneCells(row, evolution.getValue(stage.id), columns, height, part,
+                                            stage.laborProgress < 100 && stage.plannedEnd?.let { it < today } == true,
+                                            { edit(stage.id) }, toggle, expanded)
+                                        Box(Modifier.weight(1f).horizontalScroll(scroll)) {
+                                            Box(Modifier.size(chartWidth, height).then(if (part == GanttPart.INPUTS) Modifier
+                                                .testTag("gantt-material-lane-${stage.id}").clickable(role = Role.Button, onClick = toggle) else Modifier)) {
+                                                StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, height, part,
+                                                    if (part == GanttPart.TOTAL) ({ inspect(stage.id) }) else toggle)
+                                            }
                                         }
                                     }
                                 }
-                                HorizontalDivider(color = Line)
                             }
-                            if (row.stage.id in expandedLaborStages) {
-                                val allocation = row.stage.laborAllocation()
-                                item(key = "labor-header-${row.stage.id}") {
-                                    Column(Modifier.fillMaxWidth().background(LaborRowTint).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                        Text("Mão de obra · ${allocation.rows.size} atividades", style = MaterialTheme.typography.labelMedium, color = Green)
-                                        Text("Valor da etapa: ${row.stage.budget.costText()} · Rateio nas atividades sem valor próprio", style = MaterialTheme.typography.labelSmall, color = Muted)
-                                        TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-labor-list-${row.stage.id}"), contentPadding = PaddingValues(0.dp)) { Text("Atividades, valores e pagamentos") }
-                                    }
+                            lane(GanttPart.TOTAL)
+                            lane(GanttPart.LABOR)
+                            if (stage.id in expandedLaborStages) {
+                                val allocation = stage.laborAllocation()
+                                item(key = "labor-header-${stage.id}") {
+                                    GanttInlineHeading("Mão de obra · ${allocation.rows.size}", stage.budget.costText(), LaborRowTint,
+                                        "gantt-labor-list-${stage.id}") { navigate("mao-obra/${stage.id}") }
+                                    GanttInlineColumns(labelWidth, laborInfoScroll, Green, true, fontScale)
                                 }
-                                items(allocation.rows, key = { "labor-${row.stage.id}-${it.activity.id}" }) { activity ->
-                                    GanttLaborRow(row.stage, activity, timeline, today, labelWidth, chartWidth, scroll) { navigate("atividade/${row.stage.id}/${activity.activity.id}") }
+                                items(allocation.rows, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
+                                    GanttLaborRow(stage, activity, timeline, today, labelWidth, chartWidth, scroll, laborInfoScroll,
+                                        schedule.period(stage.id, activity.activity.id), schedule.previousText(activity.activity)) {
+                                        navigate("atividade/${stage.id}/${activity.activity.id}") }
                                 }
                             }
-                            if (row.stage.id in expandedStages) {
-                                val orders = project.purchases.filter { it.stageId == row.stage.id }
-                                item(key = "materials-header-${row.stage.id}") {
-                                    Column(Modifier.fillMaxWidth().background(Mist).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                        Text("Materiais e serviços · ${orders.size}", style = MaterialTheme.typography.labelMedium, color = MaterialArrival)
-                                        Text("◇ Previsão   ◆ Recebimento · Toque no material para editar", style = MaterialTheme.typography.labelSmall, color = Muted)
-                                        TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") },
-                                            modifier = Modifier.testTag("gantt-material-list-${row.stage.id}"), contentPadding = PaddingValues(0.dp)) { Text("Lista, adicionar e vincular") }
-                                    }
+                            lane(GanttPart.INPUTS)
+                            if (stage.id in expandedStages) {
+                                val orders = project.purchases.filter { it.stageId == stage.id }
+                                item(key = "materials-header-${stage.id}") {
+                                    GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
+                                        "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
+                                    GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
                                 }
                                 items(orders, key = { "delivery-${it.id}" }) { order ->
-                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll) { navigate("entrega/${order.id}") }
+                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll) { navigate("entrega/${order.id}") }
                                 }
                             }
+                            item(key = "end-${stage.id}") { HorizontalDivider(color = Line) }
                         }
                     }
+                    GanttDependencyOverlay(schedule, timeline.axis, listState, labelWidth, chartWidth, scroll)
+                    }
+
                 }
             }
         }
@@ -294,7 +301,7 @@ private fun StageGanttChart(
 @Composable
 private fun StageProgressReadout(id: String, progress: StageProgress, bars: Boolean = false,
     materialAction: (() -> Unit)? = null, expanded: Boolean = false,
-    laborAction: (() -> Unit)? = null, laborExpanded: Boolean = false) {
+    laborAction: (() -> Unit)? = null, laborExpanded: Boolean = false, afterPart: @Composable (String) -> Unit = {}) {
     val items = listOf(
         Triple("Total", progress.general, Color.Black) to "general",
         Triple("Mão de obra", progress.execution.toDouble(), Green) to "execution",
@@ -317,6 +324,7 @@ private fun StageProgressReadout(id: String, progress: StageProgress, bars: Bool
             else if (bars) LinearProgressIndicator(progress = { ((item.second ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(8.dp).testTag("gantt-meter-$key-$id"), color = item.third,
                 trackColor = item.third.copy(alpha = 0.18f), gapSize = 0.dp, drawStopIndicator = {})
+            afterPart(key)
         }
     }
 }
@@ -355,20 +363,21 @@ private fun DateAxis(timeline: GanttTimeline, width: Dp, height: Dp, scroll: Scr
 
 @Composable
 private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, progress: StageProgress,
-    width: Dp, height: Dp, inspect: () -> Unit) {
+    width: Dp, height: Dp, part: GanttPart, inspect: () -> Unit) {
     val axis = timeline.axis
-    val bars = row.progressBars(progress)
+    val allBars = row.progressBars(progress)
+    val bars = allBars.filter { it.part == part }
     val description = buildString {
         append("Previsto ${row.plannedDates} · Realizado ${row.actualDates}")
-        bars.forEach { append(" · ${it.part.label}: ${it.value}") }
+        allBars.forEach { append(" · ${it.part.label}: ${it.value}") }
         row.deliveries.forEach { item -> append(" · ${item.nature.label} ${item.name}: previsto ${item.expected.dateOr()}, recebido ${item.received.dateOr()}, ${item.progress}%") }
         append(" · Fim da execução previsto ${row.stage.plannedEnd.dateOr()}, real ${row.stage.actualEnd.dateOr()}")
         row.spend.forEach { append(" · ${it.status.label} ${it.amount.costText()} em ${it.date.dateOr()}") }
     }
-    Canvas(Modifier.size(width, height).testTag("gantt-bars-${row.stage.id}")
+    Canvas(Modifier.size(width, height).testTag(if (part == GanttPart.TOTAL) "gantt-bars-${row.stage.id}" else "gantt-bars-${part.key}-${row.stage.id}")
         .clickable(onClickLabel = "Ver datas e avanço da etapa", onClick = inspect).semantics { contentDescription = description }) {
-        val lane = size.height / 3f
-        repeat(3) { index ->
+        val lane = size.height
+        repeat(1) { index ->
             drawRect(if (index % 2 == 0) Color(0xFFFAFCFE) else Color.White,
                 Offset(0f, index * lane), Size(size.width, lane))
             if (index > 0) drawLine(Line.copy(alpha = 0.65f), Offset(0f, index * lane), Offset(size.width, index * lane), 0.5.dp.toPx())
