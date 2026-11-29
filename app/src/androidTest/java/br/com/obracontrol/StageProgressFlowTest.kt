@@ -60,7 +60,7 @@ class StageProgressFlowTest {
             backups.write(output, saved)
             assertEquals(saved, backups.read(ByteArrayInputStream(output.toByteArray())))
             val pdf = File(folder(), "gantt-evolucao-2.5.0.pdf")
-            pdf.outputStream().use { FullReport.write(it, saved, today) }
+            pdf.outputStream().use { FullReport.write(it, saved, today, ReportLayout.FULL) }
             PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
                 if (Build.VERSION.SDK_INT >= 35) {
                     val pages = (0 until renderer.pageCount).map { index -> renderer.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }

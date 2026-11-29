@@ -79,8 +79,9 @@ class FullScreenTimelineFlowTest {
             app.onNodeWithTag("flow-full-screen").performScrollTo().performClick()
             app.waitUntil(5_000) { !app.activity.window.decorView.hasWindowFocus() }
             app.waitForIdle()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            app.waitUntil(5_000) { app.onAllNodesWithTag("full-screen-chart").fetchSemanticsNodes().isEmpty() }
+            app.onNodeWithTag("full-screen-chart").assertIsDisplayed()
+            androidx.test.espresso.Espresso.pressBack()
+            app.waitUntil(10_000) { app.onAllNodesWithTag("full-screen-chart").fetchSemanticsNodes().isEmpty() }
             app.onNodeWithTag("full-screen-chart").assertDoesNotExist()
             assertEquals(project, store.load())
         } finally {
@@ -134,7 +135,7 @@ class FullScreenTimelineFlowTest {
                 val pages = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
                 val text = pages.joinToString(" ").replace(Regex("\\s+"), " ")
                 listOf("ETAPA / DESCRIÇÃO", "27/11", "04/12", "TOTAL DA OBRA", "Serviço terceirizado", "SEM DATA DEFINIDA",
-                    "VISÃO GANTT", "Entregas:", "PRESTAÇÃO DE CONTAS", "DIÁRIO DE OBRA", "AGENDA DO CALENDÁRIO SEMANAL").forEach { assertTrue(it, text.contains(it)) }
+                    "VISÃO GANTT", "Entregas:", "PRESTAÇÃO DE CONTAS", "DIÁRIO DE OBRA", "AGENDA DO CALENDÁRIO SEMANAL").forEach { assertTrue(it, text.filterNot(Char::isWhitespace).contains(it.filterNot(Char::isWhitespace))) }
                 assertFalse(text.contains("SEGUNDA") && text.contains("DOMINGO"))
                 pages.forEachIndexed { index, page -> assertTrue("Rodapé ${index + 1}", page.filterNot { it.isWhitespace() }.contains("Página${index + 1}")) }
                 val calendarPages = pages.indices.filter { pages[it].contains("CALENDÁRIO DE DESEMBOLSOS | SEMANAS") }

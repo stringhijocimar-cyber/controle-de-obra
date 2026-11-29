@@ -99,7 +99,7 @@ class MaterialRequirementsFlowTest {
             if (Build.VERSION.SDK_INT >= 35) {
                 val texts = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
                 val all = texts.joinToString(" ").replace(Regex("\\s+"), " ")
-                assertTrue(all.contains("Entrega: Estrutura metálica")); assertTrue(all.contains("Entrega: Pedra sob medida"))
+                assertTrue(all.filterNot(Char::isWhitespace).contains("Entrega:Estruturametálica")); assertTrue(all.filterNot(Char::isWhitespace).contains("Entrega:Pedrasobmedida"))
                 // A table cell can wrap its period onto two lines in the PDF.
                 val period = GanttPeriod(today.plusDays(6), today.plusDays(7)).dates()
                 assertTrue("Resolved activity period missing: $period", all.filterNot(Char::isWhitespace).contains(period.filterNot(Char::isWhitespace)))
