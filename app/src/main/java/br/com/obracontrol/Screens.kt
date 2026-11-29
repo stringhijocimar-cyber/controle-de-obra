@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -376,18 +377,23 @@ internal fun StageList(project: Project, total: Balance, today: LocalDate, add: 
 }
 
 @Composable
-internal fun ExportScreen(busy: Boolean, pdf: () -> Unit, openPdf: (() -> Unit)?, backup: () -> Unit, restore: () -> Unit,
+internal fun ExportScreen(busy: Boolean, pdf: (ReportLayout) -> Unit, openPdf: (() -> Unit)?, backup: () -> Unit, restore: () -> Unit,
     scale: GanttScale, changeScale: (GanttScale) -> Unit) {
+    var layoutName by rememberSaveable { mutableStateOf(ReportLayout.COMPACT.name) }
+    val layout = ReportLayout.valueOf(layoutName)
     ObraList {
         item {
             SheetCard {
                 IconBadge(AppSymbol.REPORT)
-                Heading("Relatório gerencial completo", "Resumo executivo, gráficos, Gantt, custos e parcelas. Calendário semanal de desembolsos por categoria, etapa e custo, com totais por semana e agenda detalhada. Cabeçalhos em cada página e margens menores. Inclui aprovações, compras, pagamentos, pendências e diário.")
+                Heading("Relatório da obra", "Resumo gerencial, gráficos, Gantt com caminho crítico, custos, parcelas e calendário de desembolsos.")
+                ViewTabs(ReportLayout.entries.map { it.label }, layout.ordinal) { layoutName = ReportLayout.entries[it].name }
+                Detail(if (layout == ReportLayout.COMPACT) "Menos páginas: conteúdo mais próximo, gráficos lado a lado e calendário por categoria e etapa. Compras, atividades, parcelas, pagamentos e observações continuam detalhados nas suas seções."
+                    else "Seções em páginas próprias, calendário aberto por custo e agenda financeira integral.")
                 Detail("Escala do cronograma no relatório")
                 ViewTabs(GanttScale.entries.map { it.label }, scale.ordinal) { changeScale(GanttScale.entries[it]) }
                 Detail("Cabeçalho por ano e mês, com semanas ISO e dias conforme a escala. Em períodos extensos, o PDF espaça os rótulos para manter a leitura.")
-                Button(enabled = !busy, onClick = pdf, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    AppIcon(AppSymbol.DOWNLOAD, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Gerar PDF completo")
+                Button(enabled = !busy, onClick = { pdf(layout) }, modifier = Modifier.fillMaxWidth().testTag("report-export-pdf"), shape = RoundedCornerShape(12.dp)) {
+                    AppIcon(AppSymbol.DOWNLOAD, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Gerar PDF ${layout.label.lowercase(brazil)}")
                 }
                 if (openPdf != null) TextButton(enabled = !busy, onClick = openPdf) { Text("Abrir último PDF gerado") }
             }

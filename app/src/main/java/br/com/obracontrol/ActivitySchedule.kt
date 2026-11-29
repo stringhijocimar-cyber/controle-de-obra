@@ -165,7 +165,7 @@ internal class ActivitySchedule(val project: Project) {
     }
     fun successorsOf(ref: ActivityRef): Set<ActivityRef> = reachable(listOf(ref.rowKey)).mapNotNull { vertices[it]?.activityRef }.toSet()
     fun stageSuccessorsOf(id: String): Set<String> = reachable(listOf(stageFinishKey(id)) + project.stages.firstOrNull { it.id == id }?.activities.orEmpty().map { ActivityRef(id, it.id).rowKey })
-        .mapNotNull { key -> vertices[key]?.takeIf { it.kind == ScheduleKind.STAGE || it.kind == ScheduleKind.FINISH }?.stageId }.toSet()
+        .mapNotNull { key -> vertices[key]?.takeIf { it.kind == ScheduleKind.STAGE || it.kind == ScheduleKind.FINISH }?.stageId }.filterNot { it == id }.toSet()
     fun orderedStages(): List<Stage> = project.stages.sortedWith(compareBy(nullsLast()) { stagePeriods[it.id]?.start ?: it.actualStart ?: it.actualEnd })
     fun orderedActivities(stage: Stage): List<LaborAllocationRow> = stage.laborAllocation().rows.sortedWith(compareBy(nullsLast()) {
         period(stage.id, it.activity.id)?.start ?: it.activity.actualStart ?: it.activity.actualEnd })

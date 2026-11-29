@@ -154,7 +154,7 @@ private fun StageGanttChart(
         ObraList {
             item {
                 SheetCard {
-                    TextButton(onClick = openCritical, modifier = Modifier.testTag("gantt-critical-path")) { Text("Caminho crítico") }
+                    TextButton(onClick = openCritical, modifier = Modifier.height(28.dp).testTag("gantt-critical-path")) { Text("Caminho crítico") }
                     Detail(if (stages.isEmpty()) "Cadastre a primeira etapa para montar o cronograma."
                         else "Informe as datas da etapa ou das entregas para montar a linha do tempo.")
                 }

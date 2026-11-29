@@ -108,8 +108,13 @@ class StageProgressFlowTest {
         if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isNotEmpty()) {
             app.onNodeWithTag("gantt-table").performScrollTo()
         }
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) {
+            app.onNodeWithTag("gantt-execution-$id", useUnmergedTree = true).performScrollTo()
+        }
         app.onNodeWithTag("gantt-execution-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(execution))
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) app.onNodeWithTag("gantt-materials-$id", useUnmergedTree = true).performScrollTo()
         app.onNodeWithTag("gantt-materials-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(materials))
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) app.onNodeWithTag("gantt-general-$id", useUnmergedTree = true).performScrollTo()
         app.onNodeWithTag("gantt-general-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(general))
     }
     private fun folder() = File(app.activity.filesDir, "screenshots").apply { mkdirs() }
