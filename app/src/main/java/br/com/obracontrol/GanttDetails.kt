@@ -20,11 +20,12 @@ internal fun GanttHelp(close: () -> Unit) {
                 .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("São três barras por etapa: preta e fina, com pontas para baixo, para o total acumulado; verde para mão de obra e roxo para materiais e serviços. A parte sólida corresponde ao percentual concluído; o restante fica em cor suave.")
                 Text("O total combina mão de obra e materiais/serviços com os pesos da etapa (padrão 50% / 50%). Materiais usam o recebimento informado; serviços usam a conclusão registrada na compra. Pagar não aumenta o avanço físico.")
+                Text("A coluna Avanço reúne Total, M.O. (mão de obra) e Mat. (materiais e serviços), na mesma ordem das três barras. Na horizontal, situação e prazo têm colunas próprias. No celular em pé, ficam junto ao nome da etapa.")
                 Text("As três barras usam o prazo total da etapa como referência para comparar seus avanços. A linha vertical identifica hoje. Os pagamentos e as datas de cada entrega continuam disponíveis na consulta.")
                 Text("A escala automática compacta as semanas. Ao escolher Dias, as colunas se ampliam para detalhar as datas. Trocar a escala restaura o ajuste automático.")
                 Text("Ajustar mostra o período completo. Use − e + para ampliar; Ir para hoje centraliza a data atual. Deslize as barras para percorrer o período.")
                 Text("Toque nas barras para consultar datas, materiais e pagamentos. Toque no nome da etapa para editar. Semanas do Gantt seguem o calendário ISO; o calendário financeiro fecha na sexta-feira.")
-                Text("Toque em + Mat./serv. ou na barra roxa para abrir as entregas de cada compra na linha do tempo. Losango vazio: previsão. Losango verde: recebimento registrado. A lista permite editar entrega, abrir a compra e consultar pagamentos e parcelas.")
+                Text("Toque em + Mat. na coluna Avanço ou na barra roxa para abrir as entregas de cada compra na linha do tempo. Losango vazio: previsão. Losango verde: recebimento registrado. A lista permite editar entrega, abrir a compra e consultar pagamentos e parcelas.")
             }
         }, confirmButton = { TextButton(onClick = close) { Text("Entendi") } })
 }
