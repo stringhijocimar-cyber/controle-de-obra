@@ -60,6 +60,18 @@ class DependencyPickerFlowTest {
             app.onNodeWithTag("gantt-full-screen").performScrollTo().performClick()
             app.onNodeWithTag("gantt-delivery-link-summary").assert(hasText("2 vínculo(s)", substring = true))
             app.onNodeWithTag("gantt-stage-list").performScrollToNode(hasTestTag("gantt-lane-execution-s"))
+            val labor = app.onNodeWithTag("gantt-labor-toggle-s", useUnmergedTree = true)
+            if (labor.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Lista fechada") click("gantt-labor-toggle-s")
+            scroll("gantt-labor-list-s-links"); click("gantt-labor-list-s-links")
+            app.onNodeWithText("Vínculos da etapa inteira").assertIsDisplayed()
+            app.onNodeWithTag("start-links-picker").performScrollTo().performClick()
+            click("dependency-type-LABOR"); choose("stage/u"); click("dependency-apply"); save()
+            val withPrevious = store.load()
+            assertEquals(listOf("u"), withPrevious.stages.last().predecessorStageIds)
+            assertEquals(listOf("p", "q"), withPrevious.stages.last().requiredPurchaseIds)
+            assertEquals(p.payments, withPrevious.payments); assertEquals(p.scheduledPayments, withPrevious.scheduledPayments)
+            assertEquals(p.stages.last().laborAllocation().rows.map { it.amount }, withPrevious.stages.last().laborAllocation().rows.map { it.amount })
+            scroll("gantt-lane-execution-s")
             screenshot("Gantt-Vinculos-Filtrados-2.16.0.png", "full-screen-chart")
         } finally { store.save(previous) }
     }
@@ -107,7 +119,8 @@ class DependencyPickerFlowTest {
         app.onNode(hasText(label) and hasAnyAncestor(isPopup())).performClick()
     }
     private fun search(value: String) {
-        app.onNodeWithTag("dependency-search").performTextReplacement(value).performImeAction()
+        app.onNodeWithTag("dependency-search").performTextReplacement(value)
+        app.onNodeWithTag("dependency-search").performImeAction()
         app.waitForIdle()
     }
     private fun save() = app.onNodeWithText("Salvar").performSemanticsAction(SemanticsActions.OnClick) { it() }
