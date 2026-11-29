@@ -2,6 +2,12 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.15.1 — materiais antes da mão de obra no Gantt
+
+- Ordem por etapa: **Total acumulado → Materiais/serviços → Mão de obra**, inclusive em tela cheia, na visão sem datas e no Gantt dos relatórios.
+- Cada grupo mantém seus detalhes logo abaixo da própria barra; a consulta da etapa e a legenda seguem a mesma ordem.
+- Mantém as cores, percentuais, vínculos, caminho crítico e ordenação por data. Mesmos dados, formato de backup 16, pacote e assinatura para atualização.
+
 ## Versão 2.15.0 — etapas vinculadas, caminho crítico e relatório compacto
 
 - **Etapas anteriores** vincula o início de uma etapa ao término de outra. Usa o término real quando registrado, desloca as atividades preservando seus intervalos e combina etapas anteriores, atividades e entregas na mesma rede. Bloqueia ciclos inclusive entre etapas e atividades. Excluir e importar remapeia apenas os vínculos correspondentes.

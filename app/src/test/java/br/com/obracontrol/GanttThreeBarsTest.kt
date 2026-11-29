@@ -14,9 +14,9 @@ class GanttThreeBarsTest {
     @Test fun threeBarsUseOverallLaborAndCombinedMaterialServiceCompletion() {
         val progress = project.stageProgress(stage)
         val bars = project.ganttRows(today, LaborSpendCalendar(project, Balance(project))).single().progressBars(progress)
-        assertEquals(listOf(GanttPart.TOTAL, GanttPart.LABOR, GanttPart.INPUTS), bars.map { it.part })
-        assertEquals(listOf(70.0, 60.0, 80.0), bars.map { it.percent })
-        assertEquals(listOf(0.7f, 0.6f, 0.8f), bars.map { it.fraction })
+        assertEquals(listOf(GanttPart.TOTAL, GanttPart.INPUTS, GanttPart.LABOR), bars.map { it.part })
+        assertEquals(listOf(70.0, 80.0, 60.0), bars.map { it.percent })
+        assertEquals(listOf(0.7f, 0.8f, 0.6f), bars.map { it.fraction })
         assertEquals(1, bars.map { it.period }.distinct().size)
     }
 
@@ -27,9 +27,9 @@ class GanttThreeBarsTest {
         val empty = Project(stages = listOf(stage))
         val bars = stage.ganttRow(today).progressBars(empty.stageProgress(stage))
         assertEquals(60.0, bars.first().percent!!, 0.001)
-        assertNull(bars.last().percent)
-        assertEquals("Sem itens", bars.last().value)
-        assertEquals(0f, bars.last().fraction)
+        assertNull(bars.single { it.part == GanttPart.INPUTS }.percent)
+        assertEquals("Sem itens", bars.single { it.part == GanttPart.INPUTS }.value)
+        assertEquals(0f, bars.single { it.part == GanttPart.INPUTS }.fraction)
     }
 
     @Test fun serviceCompletionWeightsAndBackupKeepFinancialRecordsUnchanged() {

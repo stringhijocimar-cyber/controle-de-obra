@@ -57,7 +57,7 @@ class GanttDependenciesFlowTest {
             val task = app.onNodeWithTag("gantt-activity-s-a").getUnclippedBoundsInRoot()
             val mat = app.onNodeWithTag("gantt-lane-materials-s").getUnclippedBoundsInRoot()
             val order = app.onNodeWithTag("gantt-delivery-p").getUnclippedBoundsInRoot()
-            assertTrue(mo.bottom <= task.top); assertTrue(task.bottom <= mat.top); assertTrue(mat.bottom <= order.top)
+            assertTrue(mat.bottom <= order.top); assertTrue(order.bottom <= mo.top); assertTrue(mo.bottom <= task.top)
             assertTrue("Activity detail is compact", (task.bottom - task.top).value <= 44)
             app.onNodeWithTag("gantt-dependencies").assert(hasContentDescription("2 vínculos término/início", substring = true))
             screenshot("Gantt-Vinculos-Celular-2.13.0.png")

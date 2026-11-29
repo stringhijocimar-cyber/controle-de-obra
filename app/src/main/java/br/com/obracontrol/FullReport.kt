@@ -669,7 +669,7 @@ internal object FullReport {
 
         fun schedule() {
             section("CRONOGRAMA FÍSICO  |  VISÃO GANTT",
-                "3 barras: total acumulado, mão de obra e material/serviço · Sólido: concluído · Suave: restante")
+                "3 barras: total acumulado, material/serviço e mão de obra · Sólido: concluído · Suave: restante")
             val asOf = project.referenceDate ?: today
             val rows = project.ganttRows(asOf, laborSpend)
             val axis = GanttAxis.from(rows)
@@ -695,8 +695,8 @@ internal object FullReport {
                         if (index % 2 == 0) box(LEFT, band, CONTENT, bandHeight, light, 1f)
                         text(LEFT + 7, band + 13, "${batch * rowsPerPage + index + 1}. ${row.stage.name}", 9.7f, if (row.stage.id in critical.criticalStages) red else ink, true, graphLeft - LEFT - 16f)
                         val evolution = project.stageProgress(row.stage)
-                        text(LEFT + 7, band + (if (compact) 24f else 25f), "Mão de obra: ${stagePercent(evolution.execution.toDouble())}", 8.5f, green, width = 200f)
-                        text(LEFT + 7, band + (if (compact) 35f else 37f), "Materiais/serviços: ${evolution.materialsText}", 8.5f, MaterialArrival.toArgb(), width = 200f)
+                        text(LEFT + 7, band + (if (compact) 24f else 25f), "Materiais/serviços: ${evolution.materialsText}", 8.5f, MaterialArrival.toArgb(), width = 200f)
+                        text(LEFT + 7, band + (if (compact) 35f else 37f), "Mão de obra: ${stagePercent(evolution.execution.toDouble())}", 8.5f, green, width = 200f)
                         text(LEFT + 7, band + (if (compact) 46f else 50f), "Geral da etapa: ${evolution.generalText}", 9f, ink, true, width = 200f)
                         text(LEFT + 7, band + (if (compact) 59f else 65f), row.durationText(asOf), 8.2f, muted, width = 200f)
                         if (axis != null) {

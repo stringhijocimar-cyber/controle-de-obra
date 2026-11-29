@@ -56,10 +56,10 @@ class StageCriticalPathFlowTest {
             app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0); click("gantt-materials-toggle-b")
             app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0)
             app.onNodeWithTag("gantt-dependencies").assert(hasContentDescription("1 vínculos entre etapas", substring = true))
-            screenshot("Gantt-Caminho-Critico-Celular-2.15.0.png")
+            screenshot("Gantt-Materiais-Primeiro-Celular-2.15.1.png")
             app.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
             app.waitUntil(10_000) { app.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }; app.waitForIdle()
-            screenshot("Gantt-Caminho-Critico-Paisagem-2.15.0.png")
+            screenshot("Gantt-Materiais-Primeiro-Paisagem-2.15.1.png")
             assertEquals(saved, store.load()); assertEquals(saved, ProjectCodec.decode(ProjectCodec.encode(saved)))
         } finally {
             app.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }; store.save(previous)
