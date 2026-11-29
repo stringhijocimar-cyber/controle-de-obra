@@ -31,7 +31,7 @@ internal fun GanttHelp(close: () -> Unit) {
 
 @Composable
 internal fun GanttStageDetails(project: Project, row: GanttRow, progress: StageProgress, today: java.time.LocalDate,
-    close: () -> Unit, edit: () -> Unit, navigate: (String) -> Unit, showMaterials: () -> Unit) {
+    close: () -> Unit, edit: () -> Unit, navigate: (String) -> Unit, showMaterials: () -> Unit, showLabor: () -> Unit) {
     val balance = remember(project) { Balance(project) }
     AlertDialog(onDismissRequest = close, modifier = Modifier.testTag("gantt-details"),
         title = { Text(row.stage.name, style = MaterialTheme.typography.titleMedium) },
@@ -42,6 +42,11 @@ internal fun GanttStageDetails(project: Project, row: GanttRow, progress: StageP
                 Text(row.totalPeriod?.dates() ?: UNDEFINED)
                 Text(row.durationText(today))
                 Text("Mão de obra", fontWeight = FontWeight.Bold, color = Green)
+                TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-details-labor-list-${row.stage.id}")) { Text("Atividades de mão de obra") }
+                TextButton(onClick = showLabor) { Text("Ver atividades no Gantt") }
+                row.stage.laborAllocation().rows.forEach { allocation ->
+                    Text("${allocation.activity.name} · ${allocation.amount.costText()} · ${allocation.activity.progress}%${if (allocation.automatic) " · Rateado" else ""}", style = MaterialTheme.typography.bodySmall)
+                }
                 Text("Prevista: ${row.plannedDates}")
                 Text("Realizada: ${row.actualDates}")
                 Text("Fim previsto: ${row.stage.plannedEnd.dateOr()}")

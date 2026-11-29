@@ -19,7 +19,17 @@ internal fun Project.mergeFrom(incoming: Project): ProjectImport {
         if (match != null) matchedStages += match.id
         if (match == null) {
             importedStages += stage
-            added++
+            added += 1 + stage.activities.size
+        } else {
+            val activities = match.activities.toMutableList()
+            for (activity in stage.activities) {
+                if (activities.none { it.id == activity.id || importKey(it.name) == importKey(activity.name) }) {
+                    activities += activity
+                    added++
+                }
+            }
+            if (activities.size != match.activities.size) importedStages[importedStages.indexOfFirst { it.id == match.id }] =
+                match.copy(activities = activities).synchronizedLabor()
         }
     }
     val purchaseIds = mutableMapOf<String, String>()

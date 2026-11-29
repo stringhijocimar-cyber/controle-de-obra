@@ -35,7 +35,7 @@ internal class ManagementReportSummary(val project: Project, val today: LocalDat
     fun pending(window: DueHorizon): TableAmountTotal = tableAmountTotal(calendar.pending.filter { horizon(it.date) == window }.map { it.amount })
     val cardPurchases: List<Purchase> = project.cardAndInstallmentPurchases()
     val decisions: List<Pair<String, String>> = (balance.alerts() + project.stages.filter {
-        it.progress < 100 && it.plannedEnd?.let { end -> end < today } == true
+        it.laborProgress < 100 && it.plannedEnd?.let { end -> end < today } == true
     }.map { it.name to "Etapa atrasada: revisar prazo e plano de execução." } + project.issues.filterNot { it.closed }
         .map { it.title to it.action.textOr("Definir responsável e próxima ação.") }).distinct()
 }

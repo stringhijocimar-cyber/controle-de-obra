@@ -3,7 +3,7 @@ package br.com.obracontrol
 import java.time.LocalDate
 
 internal enum class AgendaKind(val label: String) {
-    STAGE("Etapa"), DELIVERY("Entrega"), LABOR_PAYMENT("Mão de obra"), PURCHASE_PAYMENT("Pagamento de compra");
+    STAGE("Etapa"), ACTIVITY("Atividade de mão de obra"), DELIVERY("Entrega"), LABOR_PAYMENT("Mão de obra"), PURCHASE_PAYMENT("Pagamento de compra");
 
     val costKind: CostKind?
         get() = when (this) {
@@ -25,21 +25,26 @@ internal data class AgendaEntry(
     val amount: Long? = null,
     val detail: String = "",
     val scheduleId: String? = null,
+    val activityId: String? = null,
 ) {
-    val key get() = "${kind.name}:$targetId:${scheduleId.orEmpty()}"
+    val key get() = "${kind.name}:$targetId:${scheduleId.orEmpty()}" + activityId?.let { ":$it" }.orEmpty()
     val isPayment get() = kind.costKind != null
 }
 
 internal class WorkAgenda(project: Project, balance: Balance, val today: LocalDate) {
     val cutoff: LocalDate = today.plusDays(7)
     val entries: List<AgendaEntry> = buildList {
-        project.stages.filter { it.progress < 100 }.forEach { stage ->
+        project.stages.filter { it.laborProgress < 100 }.forEach { stage ->
             add(AgendaEntry(stage.id, AgendaKind.STAGE, stage.name, stage.plannedEnd,
-                detail = "${stage.status} · ${stage.progress}% concluído"))
+                detail = "${stage.status} · ${stage.laborProgress}% concluído"))
         }
         project.purchases.filter { it.deliveryExpected != null && it.receivedPercent < 100 }.forEach { order ->
             add(AgendaEntry(order.id, AgendaKind.DELIVERY, order.name, order.deliveryExpected, detail = order.supplier))
         }
+        project.stages.forEach { stage -> stage.activities.filter { it.progress < 100 }.forEach { activity ->
+            add(AgendaEntry(stage.id, AgendaKind.ACTIVITY, activity.name, activity.planned(stage)?.end,
+                detail = "${stage.name} · ${activity.progress}% concluído", activityId = activity.id))
+        } }
         CostPaymentCalendar(project).pending.forEach { payment ->
             val kind = if (payment.target.kind == CostKind.LABOR) AgendaKind.LABOR_PAYMENT else AgendaKind.PURCHASE_PAYMENT
             // Preserve the distinction between an informed due date and an estimate from the stage.

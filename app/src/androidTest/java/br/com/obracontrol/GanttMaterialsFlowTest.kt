@@ -65,7 +65,7 @@ class GanttMaterialsFlowTest {
             app.onNodeWithTag("gantt-delivery-${stone.id}").assert(hasContentDescription("Recebimento ${today.dateText()} · 100%", substring = true))
             app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0)
             app.onNodeWithTag("gantt-general-${stage.id}", useUnmergedTree = true).assertTextEquals("50%")
-            screenshot("Gantt-Materiais-2.10.0.png", "full-screen-chart")
+            screenshot("Gantt-Materiais-2.11.0.png", "full-screen-chart")
             app.onNodeWithTag("gantt-bars-${stage.id}", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick) { it() }
             app.onNodeWithTag("gantt-payments-${stone.id}").performScrollTo().performClick()
             app.onNodeWithText("Detalhes do custo").assertIsDisplayed()
@@ -84,12 +84,12 @@ class GanttMaterialsFlowTest {
             app.onNodeWithTag("gantt-details").assertIsDisplayed()
             app.onNodeWithTag("gantt-details-material-list-${stage.id}").performScrollTo().performClick()
             app.onNodeWithTag("gantt-purchase-${stone.id}").assertExists()
-            screenshot("Materiais-Detalhes-2.10.0.png")
+            screenshot("Materiais-Detalhes-2.11.0.png")
             app.onNodeWithText("Voltar ao Gantt").performScrollTo().performClick()
             app.onNodeWithTag("full-screen-chart").assertIsDisplayed()
             ganttScroll("gantt-delivery-${stone.id}")
             assertEquals(paid, ProjectCodec.decode(ProjectCodec.encode(paid)))
-            val report = File(folder(), "Relatorio-Materiais-2.10.0-Exemplo.pdf")
+            val report = File(folder(), "Relatorio-Materiais-2.11.0-Exemplo.pdf")
             report.outputStream().use { FullReport.write(it, paid, today) }
             if (Build.VERSION.SDK_INT >= 35) PdfRenderer(ParcelFileDescriptor.open(report, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
                 val text = (0 until pdf.pageCount).joinToString(" ") { index -> pdf.openPage(index).use { p -> p.textContents.joinToString(" ") { it.text } } }

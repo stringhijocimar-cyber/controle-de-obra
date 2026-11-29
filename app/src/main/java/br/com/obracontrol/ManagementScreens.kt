@@ -29,7 +29,7 @@ private enum class AgendaFilter(val label: String) {
 
     fun includes(entry: AgendaEntry) = when (this) {
         ALL -> true
-        STAGES -> entry.kind == AgendaKind.STAGE
+        STAGES -> entry.kind == AgendaKind.STAGE || entry.kind == AgendaKind.ACTIVITY
         DELIVERIES -> entry.kind == AgendaKind.DELIVERY
         PAYMENTS -> entry.isPayment
     }
@@ -96,9 +96,11 @@ internal fun AgendaScreen(agenda: WorkAgenda, navigate: (String) -> Unit) {
                         if (entry.isPayment) LedgerLine("Saldo da programação", entry.amount.costText())
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val record = if (entry.kind == AgendaKind.STAGE || entry.kind == AgendaKind.LABOR_PAYMENT) "etapa" else "compra"
-                            TextButton(onClick = { navigate("$record/${entry.targetId}") }) {
+                            val destination = if (entry.kind == AgendaKind.ACTIVITY) "atividade/${entry.targetId}/${entry.activityId}" else "$record/${entry.targetId}"
+                            TextButton(onClick = { navigate(destination) }) {
                                 Text(when (entry.kind) {
                                     AgendaKind.STAGE -> "Abrir etapa"
+                                    AgendaKind.ACTIVITY -> "Abrir atividade"
                                     AgendaKind.DELIVERY -> "Abrir compra"
                                     else -> "Editar vencimento"
                                 })

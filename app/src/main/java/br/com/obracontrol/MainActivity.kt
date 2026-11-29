@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
         }
         val openRestore = { readProject.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/plain", "application/octet-stream")) }
 
-        fun navigate(destination: String) { history = ArrayList(history + destination) }
+        fun navigate(destination: String) { if (history.lastOrNull() != destination) history = ArrayList(history + destination) }
         fun goBack() { if (history.isNotEmpty()) history = ArrayList(history.dropLast(1)) }
         fun openLine(order: String, line: String) {
             history = ArrayList(history.dropLast(1) + listOf("compra/$order", "linha/$order/$line"))
@@ -291,6 +291,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun editorTitle(route: String): String = when (route.substringBefore('/')) {
+    "mao-obra" -> "Mão de obra da etapa"
+    "atividade" -> "Atividade de mão de obra"
+    "atividades-novas" -> "Adicionar atividades"
     "materiais-etapa" -> "Materiais da etapa"
     "entrega" -> "Entrega e recebimento"
     "conferir-pagamentos" -> "Conferência dos pagamentos"

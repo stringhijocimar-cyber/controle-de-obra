@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,9 @@ internal fun EditorScreen(
     val id = parts.getOrNull(1)
     key(route) {
         when (parts.first()) {
+            "mao-obra" -> StageLaborScreen(project, requireNotNull(id), navigate)
+            "atividade" -> LaborActivityEditor(project, requireNotNull(id), parts[2], save, navigate, back)
+            "atividades-novas" -> LaborActivitiesBatchEditor(project, requireNotNull(id), save, back)
             "materiais-etapa" -> GanttMaterialsScreen(project, requireNotNull(id), save, navigate, back)
             "entrega" -> PurchaseDeliveryEditor(project, requireNotNull(id), save, navigate, back)
             "planejamento" -> PlanningRouter(route, project, save, navigate, back)
@@ -47,7 +51,10 @@ internal fun EditorScreen(
                         scheduledPayments = project.scheduledPayments.filterNot { it.kind == CostKind.LABOR && it.targetId == stage.id }).unlinkPlanningStage(stage.id))
                     back()
                 }) else null
-                StageEditor(stage, project, onDelete) { next ->
+                StageEditor(stage, project, onDelete, openActivities = { next ->
+                    save(project.copy(stages = project.stages.upsert(next, Stage::id)))
+                    back(); navigate("mao-obra/${next.id}")
+                }) { next ->
                     save(project.copy(stages = project.stages.upsert(next, Stage::id)))
                     back()
                 }
@@ -176,7 +183,7 @@ private fun ProjectEditor(project: Project, save: (Project) -> Unit) {
 }
 
 @Composable
-private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, save: (Stage) -> Unit) {
+private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, openActivities: (Stage) -> Unit, save: (Stage) -> Unit) {
     var name by rememberSaveable { mutableStateOf(stage.name) }
     var budget by rememberSaveable { mutableStateOf(stage.budget.moneyInput()) }
     var plannedStart by rememberSaveable { mutableStateOf(stage.plannedStart.dateText()) }
@@ -184,26 +191,31 @@ private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, s
     var actualStart by rememberSaveable { mutableStateOf(stage.actualStart.dateText()) }
     var actualEnd by rememberSaveable { mutableStateOf(stage.actualEnd.dateText()) }
     var dueDate by rememberSaveable { mutableStateOf(stage.dueDate.dateText()) }
-    var completion by rememberSaveable { mutableStateOf(stage.progress.toString()) }
+    var completion by rememberSaveable { mutableStateOf(stage.laborProgress.toString()) }
     var materialWeight by rememberSaveable { mutableStateOf(stage.materialWeight.toString()) }
     var notes by rememberSaveable { mutableStateOf(stage.notes) }
-    Form(remove = remove, deletePrompt = "Excluir esta etapa? Compras e registros do diário ficarão sem o vínculo com ela.", save = {
+    fun readFields(): Stage {
         val progress = completion.toIntOrNull() ?: throw IllegalArgumentException("Informe o avanço em número inteiro.")
-        save(stage.copy(name = name.trim(), budget = parseMoney(budget), plannedStart = parseDate(plannedStart),
+        val next = stage.copy(name = name.trim(), budget = parseMoney(budget), plannedStart = parseDate(plannedStart),
             plannedEnd = parseDate(plannedEnd), actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd),
             dueDate = parseDate(dueDate), progress = progress, notes = notes.trim(),
-            materialWeight = materialWeight.toIntOrNull() ?: throw IllegalArgumentException("Informe o peso dos materiais em número inteiro.")))
-    }) {
+            materialWeight = materialWeight.toIntOrNull() ?: throw IllegalArgumentException("Informe o peso dos materiais em número inteiro."))
+        return next.copy(progress = next.laborProgress)
+    }
+    Form(remove = remove, deletePrompt = "Excluir esta etapa? Compras e registros do diário ficarão sem o vínculo com ela.", save = { save(readFields()) }) {
         Field("Nome da etapa", name, { name = it })
-        Field("Avanço físico (%)", completion, { completion = it }, KeyboardType.Number)
-        Detail("Percentual concluído da mão de obra da etapa. Materiais e serviços terceirizados são apurados nas compras vinculadas.")
+        if (stage.activities.isEmpty()) Field("Avanço físico (%)", completion, { completion = it }, KeyboardType.Number)
+        else LedgerLine("Avanço pelas atividades", "${stage.laborProgress}%")
+        Detail(if (stage.activities.isEmpty()) "Percentual concluído da mão de obra da etapa. Materiais e serviços terceirizados são apurados nas compras vinculadas."
+            else "O avanço da mão de obra vem das atividades. Edite seus percentuais na lista de atividades da etapa.")
         Field("Peso de materiais e serviços (%)", materialWeight, { materialWeight = it }, KeyboardType.Number)
-        val evolution = project.stageProgress(stage.copy(progress = (completion.toIntOrNull() ?: stage.progress).coerceIn(0, 100),
+        val evolution = project.stageProgress(stage.copy(progress = (completion.toIntOrNull() ?: stage.laborProgress).coerceIn(0, 100),
             materialWeight = (materialWeight.toIntOrNull() ?: stage.materialWeight).coerceIn(0, 100)))
         LedgerLine("Materiais e serviços", evolution.materialsText)
         LedgerLine("Avanço geral da etapa", evolution.generalText)
         Detail("${evolution.weightsText}. ${evolution.basisText} O padrão é 50% para mão de obra e 50% para materiais e serviços; ajuste os pesos conforme a etapa.")
         Field("Valor da etapa (R$)", budget, { budget = it }, KeyboardType.Decimal)
+        TextButton(onClick = { submit { openActivities(readFields()) } }, modifier = Modifier.testTag("stage-open-activities-${stage.id}")) { Text("Salvar e abrir atividades de mão de obra") }
         CalendarField("Início previsto", plannedStart, { plannedStart = it })
         CalendarField("Fim previsto", plannedEnd, { plannedEnd = it })
         CalendarField("Início real", actualStart, { actualStart = it })
