@@ -430,7 +430,7 @@ internal object FullReport {
             if (total.payers.size > 3) text(546f, y + 138f, "Confira todos os registros na seção de pagamentos.", 8.4f, muted, width = 252f)
             y += 164f
             if (total.overpaidByCost > 0) paragraph("Pago a maior: ${total.overpaidByCost.brl()} · Saldo líquido: ${total.remaining.brl()}. Os excessos não quitam outros custos.", gold)
-            val latest = project.stages.filter { it.progress == 100 }.maxByOrNull { it.actualEnd ?: LocalDate.MIN }
+            val latest = project.stages.filter { it.laborProgress == 100 }.maxByOrNull { it.actualEnd ?: LocalDate.MIN }
             val marker = latest?.let { " Última etapa concluída: ${it.name}, em ${it.actualEnd.dateOr()}." }.orEmpty()
             callout("MARCO DA OBRA", "Início: ${project.start.dateOr()} • ${total.completed} de ${project.stages.size} etapas concluídas • Avanço físico médio de ${percent(total.physicalProgress / 100)}.$marker")
             paragraph("O avanço físico é a média simples dos percentuais das etapas. Os valores a cotar aparecem como pendências.")
@@ -719,7 +719,7 @@ internal object FullReport {
                     val next = project.nextPendingPosition(CostKind.LABOR, stage.id)
                     listOf(listOf(stage.name, stage.notes).filter(String::isNotBlank).joinToString("\n"),
                         "${stage.plannedStart.dateOr()} a ${stage.plannedEnd.dateOr()}", "${stage.actualStart.dateOr()} a ${stage.actualEnd.dateOr()}",
-                        "${stage.progress}%\n${stage.status}", stage.budget.costText(), paid.brl(),
+                        "${stage.laborProgress}%\n${stage.status}", stage.budget.costText(), paid.brl(),
                         "${stage.budget?.let { (it - paid).coerceAtLeast(0) }.costText()}\n${(next?.date ?: stage.dueDate).dateOr("Sem data")}" +
                             if (next?.estimatedDate == true) "\nEstimativa pelo fim previsto" else "",
                         stage.budget?.let { (paid - it).coerceAtLeast(0) }.costText())
@@ -729,6 +729,16 @@ internal object FullReport {
                     7 to sumText(project.stages.map { stage -> stage.budget?.let { (total.paid(CostKind.LABOR, stage.id) - it).coerceAtLeast(0) } })))
             val undefined = project.stages.count { it.budget == null }
             if (undefined > 0) paragraph("$undefined etapa(s) com valor a definir. Confirme se os serviços estão cobertos pelo contrato informado.", gold)
+            if (project.stages.any { it.activities.isNotEmpty() }) {
+                section("MÃO DE OBRA | ATIVIDADES", "Detalhamento do valor da etapa · Valores rateados são estimativas")
+                paragraph("O saldo da etapa é dividido entre as atividades sem valor próprio. Valores informados são mantidos. Os pagamentos e o total financeiro pertencem à etapa; o detalhamento das atividades compõe esse mesmo valor.")
+                table(listOf("ETAPA", "ATIVIDADE", "ESTIMADO", "CRITÉRIO", "AVANÇO", "PREVISTO", "REALIZADO"),
+                    listOf(125f, 180f, 95f, 80f, 60f, 120f, 120f), project.stages.flatMap { stage ->
+                        stage.laborAllocation().rows.map { row -> listOf(stage.name, row.activity.name, row.amount.costText(),
+                            if (row.automatic) "Rateado" else if (row.activity.cost != null) "Informado" else UNDEFINED,
+                            "${row.activity.progress}%", row.activity.planned(stage)?.dates() ?: UNDEFINED, row.activity.actual?.dates() ?: UNDEFINED) }
+                    }, "Nenhuma atividade cadastrada.")
+            }
         }
 
         fun purchases() {

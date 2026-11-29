@@ -120,10 +120,11 @@ internal data class Stage(
     val progress: Int = 0,
     val notes: String = "",
     val materialWeight: Int = 50,
+    val activities: List<LaborActivity> = emptyList(),
 ) {
     val status get() = when {
-        progress == 100 -> "Concluída"
-        progress > 0 || actualStart != null -> "Em andamento"
+        laborProgress == 100 -> "Concluída"
+        laborProgress > 0 || actualStart != null -> "Em andamento"
         plannedStart != null || plannedEnd != null -> "Prevista"
         else -> "A programar"
     }
@@ -131,6 +132,10 @@ internal data class Stage(
     fun validate() {
         require(name.isNotBlank()) { "Informe o nome da etapa." }
         require(progress in 0..100) { "O avanço deve estar entre 0% e 100%." }
+        require(activities.size <= 500) { "A etapa comporta até 500 atividades." }
+        requireDistinctIds(activities.map { it.id })
+        activities.forEach(LaborActivity::validate)
+        checkedMoney(activities.sumOf { it.cost ?: 0 })
         require(materialWeight in 0..100) { "O peso dos materiais deve estar entre 0% e 100%." }
         require(plannedStart == null || plannedEnd == null || plannedEnd >= plannedStart) {
             "O fim previsto deve ser igual ou posterior ao início previsto."
@@ -138,7 +143,7 @@ internal data class Stage(
         require(actualStart == null || actualEnd == null || actualEnd >= actualStart) {
             "O fim real deve ser igual ou posterior ao início real."
         }
-        require(actualEnd == null || progress == 100) { "Para informar o fim real, registre avanço de 100%." }
+        require(actualEnd == null || laborProgress == 100) { "Para informar o fim real, registre avanço de 100% em todas as atividades." }
     }
 }
 
@@ -249,8 +254,8 @@ internal class Balance(private val project: Project) {
         project.purchases.sumOf { order -> order.forecast?.let { (paid(CostKind.MATERIAL, order.id) - it).coerceAtLeast(0) } ?: 0L }
     val remaining = total - paid
     val extras = project.purchases.filter { it.extra }.sumOf { it.forecast ?: paid(CostKind.MATERIAL, it.id) }
-    val completed = project.stages.count { it.progress == 100 }
-    val physicalProgress = project.stages.map { it.progress }.average().takeUnless(Double::isNaN) ?: 0.0
+    val completed = project.stages.count { it.laborProgress == 100 }
+    val physicalProgress = project.stages.map { it.laborProgress }.average().takeUnless(Double::isNaN) ?: 0.0
     val projectedPurchases = project.purchases.filter { purchase ->
         purchase.forecast == null || (materialOutstanding(purchase) ?: 0) > 0
     }
@@ -297,7 +302,7 @@ internal class Balance(private val project: Project) {
         project.stages.filter { it.budget == null }.forEach {
             add(it.name to "Valor da etapa a definir. Confirme a inclusão no orçamento de mão de obra.")
         }
-        project.stages.filter { it.progress < 100 && (it.plannedStart == null || it.plannedEnd == null) }.forEach {
+        project.stages.filter { it.laborProgress < 100 && (it.plannedStart == null || it.plannedEnd == null) }.forEach {
             add(it.name to "Cronograma previsto ainda incompleto.")
         }
         project.purchases.filter { it.forecast == null }.forEach {

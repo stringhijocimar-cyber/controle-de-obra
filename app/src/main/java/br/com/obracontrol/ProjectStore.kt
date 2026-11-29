@@ -11,7 +11,7 @@ import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private const val FORMAT_VERSION = 12
+private const val FORMAT_VERSION = 13
 internal const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
 
 internal class ProjectStore(context: Context) {
@@ -81,6 +81,12 @@ internal object ProjectCodec {
             "dueDate" to stage.dueDate.dateText(),
             "progress" to stage.progress,
             "materialWeight" to stage.materialWeight,
+            "activities" to array(stage.activities.map { activity -> obj(
+                "id" to activity.id, "name" to activity.name, "costCents" to activity.cost,
+                "progress" to activity.progress, "plannedStart" to activity.plannedStart.dateText(),
+                "plannedEnd" to activity.plannedEnd.dateText(), "actualStart" to activity.actualStart.dateText(),
+                "actualEnd" to activity.actualEnd.dateText(), "notes" to activity.notes,
+            ) }),
             "notes" to stage.notes,
         ) }),
         "purchases" to array(project.purchases.map { purchase -> obj(
@@ -144,7 +150,7 @@ internal object ProjectCodec {
         val version = if (root.has("version")) root.getInt("version") else 1
         val project = when (version) {
             1 -> migrateLegacy(root)
-            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, FORMAT_VERSION -> decodeCurrent(root)
+            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, FORMAT_VERSION -> decodeCurrent(root)
             else -> throw IllegalArgumentException("Versão de backup incompatível.")
         }
         project.validate()
@@ -179,6 +185,12 @@ internal object ProjectCodec {
             dueDate = stage.date("dueDate"),
             progress = stage.getInt("progress"),
             materialWeight = stage.optionalInt("materialWeight") ?: 50,
+            activities = stage.optionalObjects("activities").map { activity -> LaborActivity(
+                id = activity.getString("id"), name = activity.string("name"), cost = activity.cents("costCents"),
+                progress = activity.optionalInt("progress") ?: 0,
+                plannedStart = activity.date("plannedStart"), plannedEnd = activity.date("plannedEnd"),
+                actualStart = activity.date("actualStart"), actualEnd = activity.date("actualEnd"), notes = activity.string("notes"),
+            ) },
             notes = stage.string("notes"),
         ) },
         purchases = root.objects("purchases").map { purchase -> Purchase(

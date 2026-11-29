@@ -29,8 +29,8 @@ import java.time.LocalDate
 @Composable
 internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: LocalDate,
     labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, open: () -> Unit) {
-    val height = 100.dp * maxOf(1f, LocalDensity.current.fontScale)
-    Row(Modifier.fillMaxWidth().height(height).background(Color.White), verticalAlignment = Alignment.CenterVertically) {
+    val height = 88.dp * maxOf(1f, LocalDensity.current.fontScale)
+    Row(Modifier.fillMaxWidth().height(height).background(if (order.nature == CostNature.MATERIAL) MaterialRowTint else ServiceRowTint), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(labelWidth).clickable(onClickLabel = "Editar entrega", onClick = open)
             .padding(start = 14.dp, end = 8.dp).testTag("gantt-delivery-name-${order.id}"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(order.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,

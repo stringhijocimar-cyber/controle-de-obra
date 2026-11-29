@@ -2,6 +2,15 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.11.0 — tabelas compactas e atividades de mão de obra
+
+- Materiais e serviços aparecem em tabela **sem bordas**, com nome fixo, colunas de valor, pago, saldo, entrega e vencimento. Roxo identifica materiais; azul, serviços. Os itens do documento podem ser expandidos. A mão de obra usa linhas verdes e o mesmo formato compacto.
+- **+ Mão de obra** no Gantt abre as atividades da etapa. A lista permite criar uma atividade ou adicionar várias descrições, uma por linha, com valor próprio opcional, avanço, datas previstas/reais e observações. As atividades também aparecem na agenda e no relatório.
+- Quando a etapa possui valor estimado, as atividades sem valor recebem partes iguais do **saldo após os valores próprios informados**. O rateio recalcula ao incluir/excluir atividades ou mudar o valor da etapa e conserva os centavos. Campos rateados permanecem em branco no cadastro; o resultado é derivado, sem transformar a estimativa em valor fixo.
+- Orçamento ausente fica a definir. Valores próprios acima do orçamento são destacados; não geram rateios negativos. Se todas as atividades têm preço e sobra saldo, o valor ainda sem atividade é indicado.
+- O orçamento e os pagamentos pertencem à etapa e entram uma única vez nos totais financeiros. Com atividades, o avanço da mão de obra é ponderado pelos valores estimados (média simples quando faltam valores); todas devem atingir 100% para concluir a etapa. Etapas sem atividades mantêm seu avanço manual.
+- Backup **formato 13**, com leitura automática dos formatos 1 a 12. IDs, compras, pagamentos, parcelas e anexos existentes são preservados; a mesclagem acrescenta atividades sem substituir edições locais. A assinatura permanente é mantida.
+
 ## Versão 2.10.0 — materiais e entregas vinculados no Gantt
 
 - **+ Mat./serv.** e a barra roxa abrem os materiais e serviços da etapa sob as três barras de resumo. Cada compra tem sua própria linha e marcas de previsão (losango vazio) e recebimento (losango verde), alinhadas ao calendário do Gantt. Etapas sem datas também dão acesso à lista.

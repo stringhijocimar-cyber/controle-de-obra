@@ -128,7 +128,7 @@ internal fun Project.planControl(stage: PlanStage): PlanStageControl? {
         forecast = (actual.budget ?: balance.paid(CostKind.LABOR, actual.id)) + orders.sumOf { it.forecast ?: balance.paid(CostKind.MATERIAL, it.id) },
         paid = balance.paid(CostKind.LABOR, actual.id) + orders.sumOf { balance.paid(CostKind.MATERIAL, it.id) },
         undefined = (if (actual.budget == null) 1 else 0) + orders.count { it.forecast == null },
-        progress = actual.progress,
+        progress = actual.laborProgress,
     )
 }
 

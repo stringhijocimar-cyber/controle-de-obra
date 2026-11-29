@@ -20,7 +20,8 @@ internal data class GanttRow(
     val materialDates get() = deliveries.flatMap { listOfNotNull(it.expected, it.received) }
     val materialPeriod get() = materialDates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     val totalPeriod: GanttPeriod? get() {
-        val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd) + materialDates
+        val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd) + materialDates +
+            stage.activities.flatMap { listOfNotNull(it.plannedStart, it.plannedEnd, it.actualStart, it.actualEnd) }
         return dates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     }
     fun elapsedDays(asOf: LocalDate): Long = totalPeriod?.let {
@@ -33,7 +34,7 @@ internal data class GanttRow(
     val actualDates: String get() {
         val period = actual ?: return UNDEFINED
         if (stage.actualEnd != null) return period.dates()
-        val detail = if (stage.progress < 100) "em curso" else "fim a confirmar"
+        val detail = if (stage.laborProgress < 100) "em curso" else "fim a confirmar"
         return "${period.start.dateText()} · $detail"
     }
 }
@@ -51,7 +52,7 @@ internal fun Stage.ganttRow(asOf: LocalDate, spend: List<LaborSpendEntry> = empt
     val actual = when {
         actualStart != null && actualEnd != null -> GanttPeriod(actualStart, actualEnd)
         actualStart != null && actualStart <= asOf -> {
-            val end = if (progress < 100) asOf else actualStart
+            val end = if (laborProgress < 100) asOf else actualStart
             GanttPeriod(actualStart, end)
         }
         actualEnd != null -> GanttPeriod(actualEnd, actualEnd)

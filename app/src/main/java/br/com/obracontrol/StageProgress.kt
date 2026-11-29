@@ -33,7 +33,7 @@ internal fun Project.stageProgress(stage: Stage): StageProgress {
         byValue -> materials.sumOf { it.forecast!!.toDouble() * it.receivedPercent } / materials.sumOf { it.forecast!!.toDouble() }
         else -> materials.map { it.receivedPercent }.average()
     }
-    return StageProgress(stage.progress, received, if (materials.isEmpty()) 0 else stage.materialWeight,
+    return StageProgress(stage.laborProgress, received, if (materials.isEmpty()) 0 else stage.materialWeight,
         materials.size, materials.count { it.receivedPercent == 100 }, byValue)
 }
 

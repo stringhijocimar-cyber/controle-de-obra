@@ -412,7 +412,7 @@ internal fun StageTable(project: Project, balance: Balance, today: LocalDate, ed
         val due = if (position != null) position.date else stage.dueDate
         FinancialRow(stage.id, stage.name, financialStatus(stage.budget, paid, due.takeUnless { position?.estimatedDate == true }, today),
             listOf(stage.budget.tableMoney(), paid.tableMoney(), pending.tableMoney(), CostCategory.LABOR.label,
-                "${stage.progress}%", stage.status, stage.plannedStart.dateOr(), stage.plannedEnd.dateOr(),
+                "${stage.laborProgress}%", stage.status, stage.plannedStart.dateOr(), stage.plannedEnd.dateOr(),
                 stage.actualStart.dateOr(), stage.actualEnd.dateOr(), due.dateOr() + if (position?.estimatedDate == true) " · estim." else "", credit.tableMoney(),
                 evolution.materialsText, evolution.generalText),
             "Editar etapa", { edit(stage.id) }, costs = listOf(stage.budget, paid, pending),

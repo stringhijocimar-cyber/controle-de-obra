@@ -86,12 +86,16 @@ internal fun StageGantt(
     var help by rememberSaveable { mutableStateOf(false) }
     var selectedStage by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var expandedLaborStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     fun expand(id: String) { if (id !in expandedStages) expandedStages = ArrayList(expandedStages + id) }
     fun toggleMaterials(id: String) {
         expandedStages = ArrayList(if (id in expandedStages) expandedStages - id else expandedStages + id)
     }
+    fun expandLabor(id: String) { if (id !in expandedLaborStages) expandedLaborStages = ArrayList(expandedLaborStages + id) }
+    fun toggleLabor(id: String) { expandedLaborStages = ArrayList(if (id in expandedLaborStages) expandedLaborStages - id else expandedLaborStages + id) }
     fun openLinked(route: String) {
         if (route.startsWith("materiais-etapa/")) { selectedStage = null; expand(route.substringAfter('/')) }
+        if (route.startsWith("mao-obra/")) { selectedStage = null; expandLabor(route.substringAfter('/')) }
         navigate(route)
     }
     val detailRows = remember(project, spend, today) { project.ganttRows(today, spend) }
@@ -113,14 +117,15 @@ internal fun StageGantt(
             Box(Modifier.weight(1f)) {
                 StageGanttChart(project, spend, today, scroll, { fullScreen = false; edit(it) }, scale, listState,
                     GanttZoom.valueOf(zoomName), zoomAnchor, { next, anchor -> zoomAnchor = anchor; zoomName = next.name },
-                    { zoomAnchor = null }, { help = true }, { selectedStage = it }, expandedStages, ::toggleMaterials, ::openLinked)
+                    { zoomAnchor = null }, { help = true }, { selectedStage = it }, expandedStages, ::toggleMaterials, ::openLinked,
+                    expandedLaborStages, ::toggleLabor)
             }
         }
         if (help) GanttHelp { help = false }
         selectedStage?.let { id -> detailRows.firstOrNull { it.stage.id == id }?.let { row ->
             GanttStageDetails(project, row, project.stageProgress(row.stage), today, { selectedStage = null }, {
                 selectedStage = null; fullScreen = false; edit(id)
-            }, ::openLinked, { selectedStage = null; expand(id) })
+            }, ::openLinked, { selectedStage = null; expand(id) }, { selectedStage = null; expandLabor(id) })
         } }
     }
     if (fullScreen) FullScreenChart("Gantt · evolução por etapa", { fullScreen = false }, content) else content()
@@ -133,6 +138,7 @@ private fun StageGanttChart(
     zoom: GanttZoom, zoomAnchor: Float?, changeZoom: (GanttZoom, Float) -> Unit, appliedZoom: () -> Unit,
     help: () -> Unit, inspect: (String) -> Unit, expandedStages: List<String>, toggleMaterials: (String) -> Unit,
     navigate: (String) -> Unit,
+    expandedLaborStages: List<String>, toggleLabor: (String) -> Unit,
 ) {
     val stages = project.stages
     val balance = remember(project) { Balance(project) }
@@ -151,9 +157,16 @@ private fun StageGanttChart(
                 SheetCard {
                     Heading(row.stage.name, "Datas a definir")
                     StageProgressReadout(row.stage.id, evolution.getValue(row.stage.id), bars = true,
-                        materialAction = { toggleMaterials(row.stage.id) }, expanded = row.stage.id in expandedStages)
+                        materialAction = { toggleMaterials(row.stage.id) }, expanded = row.stage.id in expandedStages,
+                        laborAction = { toggleLabor(row.stage.id) }, laborExpanded = row.stage.id in expandedLaborStages)
                     LedgerLine("Mão de obra", row.stage.budget.costText())
                     TextButton(onClick = { inspect(row.stage.id) }) { Text("Detalhes da etapa") }
+                    if (row.stage.id in expandedLaborStages) {
+                        TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-labor-list-${row.stage.id}")) { Text("Atividades de mão de obra") }
+                        row.stage.laborAllocation().rows.forEach { allocation ->
+                            TextButton(onClick = { navigate("atividade/${row.stage.id}/${allocation.activity.id}") }) { Text("${allocation.activity.name} · ${allocation.amount.costText()} · ${allocation.activity.progress}%") }
+                        }
+                    }
                     if (row.stage.id in expandedStages) {
                         TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") }) { Text("Lista, adicionar e vincular") }
                         project.purchases.filter { it.stageId == row.stage.id }.forEach { order ->
@@ -222,7 +235,7 @@ private fun StageGanttChart(
                         rows.forEachIndexed { index, row ->
                             item(key = row.stage.id) {
                                 val stage = row.stage
-                                val overdue = stage.progress < 100 && stage.plannedEnd?.let { it < today } == true
+                                val overdue = stage.laborProgress < 100 && stage.plannedEnd?.let { it < today } == true
                                 Row(
                                     Modifier.fillMaxWidth().height(rowHeight)
                                         .background(if (index % 2 == 0) Color.White else Mist),
@@ -241,7 +254,8 @@ private fun StageGanttChart(
                                         Text(status, color = if (overdue) Amber else Muted,
                                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         StageProgressReadout(stage.id, evolution.getValue(stage.id),
-                                            materialAction = { toggleMaterials(stage.id) }, expanded = stage.id in expandedStages)
+                                            materialAction = { toggleMaterials(stage.id) }, expanded = stage.id in expandedStages,
+                                            laborAction = { toggleLabor(stage.id) }, laborExpanded = stage.id in expandedLaborStages)
                                         Text(if (row.totalPeriod == null) "Prazo a definir" else "Prazo: ${row.totalDays} dias", color = Muted, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Box(Modifier.weight(1f).horizontalScroll(scroll)) {
@@ -258,6 +272,19 @@ private fun StageGanttChart(
                                 }
                                 HorizontalDivider(color = Line)
                             }
+                            if (row.stage.id in expandedLaborStages) {
+                                val allocation = row.stage.laborAllocation()
+                                item(key = "labor-header-${row.stage.id}") {
+                                    Column(Modifier.fillMaxWidth().background(LaborRowTint).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                        Text("Mão de obra · ${allocation.rows.size} atividades", style = MaterialTheme.typography.labelMedium, color = Green)
+                                        Text("Valor da etapa: ${row.stage.budget.costText()} · Rateio nas atividades sem valor próprio", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                        TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-labor-list-${row.stage.id}"), contentPadding = PaddingValues(0.dp)) { Text("Atividades, valores e pagamentos") }
+                                    }
+                                }
+                                items(allocation.rows, key = { "labor-${row.stage.id}-${it.activity.id}" }) { activity ->
+                                    GanttLaborRow(row.stage, activity, timeline, today, labelWidth, chartWidth, scroll) { navigate("atividade/${row.stage.id}/${activity.activity.id}") }
+                                }
+                            }
                             if (row.stage.id in expandedStages) {
                                 val orders = project.purchases.filter { it.stageId == row.stage.id }
                                 item(key = "materials-header-${row.stage.id}") {
@@ -270,7 +297,6 @@ private fun StageGanttChart(
                                 }
                                 items(orders, key = { "delivery-${it.id}" }) { order ->
                                     GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll) { navigate("entrega/${order.id}") }
-                                    HorizontalDivider(color = Line)
                                 }
                             }
                         }
@@ -283,19 +309,21 @@ private fun StageGanttChart(
 
 @Composable
 private fun StageProgressReadout(id: String, progress: StageProgress, bars: Boolean = false,
-    materialAction: (() -> Unit)? = null, expanded: Boolean = false) {
+    materialAction: (() -> Unit)? = null, expanded: Boolean = false,
+    laborAction: (() -> Unit)? = null, laborExpanded: Boolean = false) {
     val items = listOf(
         Triple("Total", progress.general, Color.Black) to "general",
         Triple("Mão de obra", progress.execution.toDouble(), Green) to "execution",
         Triple("Mat./serv.", progress.materials, MaterialArrival) to "materials")
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items.forEach { (item, key) ->
-            val clickable = key == "materials" && materialAction != null
-            Row(Modifier.fillMaxWidth().then(if (clickable) Modifier.heightIn(min = 28.dp)
-                .clickable(onClickLabel = "Abrir ou fechar materiais e serviços", role = Role.Button, onClick = requireNotNull(materialAction))
-                .testTag("gantt-materials-toggle-$id") else Modifier), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text((if (clickable) if (expanded) "− " else "+ " else "") + item.first, Modifier.weight(1f),
-                    color = if (clickable) MaterialArrival else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val action = when (key) { "materials" -> materialAction; "execution" -> laborAction; else -> null }
+            val open = if (key == "materials") expanded else laborExpanded
+            Row(Modifier.fillMaxWidth().then(if (action != null) Modifier.heightIn(min = 24.dp)
+                .clickable(onClickLabel = "Abrir ou fechar ${item.first}", role = Role.Button, onClick = action)
+                .testTag(if (key == "materials") "gantt-materials-toggle-$id" else "gantt-labor-toggle-$id") else Modifier), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text((if (action != null) if (open) "− " else "+ " else "") + item.first, Modifier.weight(1f),
+                    color = if (action != null) item.third else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.second?.let(::stagePercent) ?: "—", Modifier.testTag("gantt-$key-$id"),
                     color = item.third, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
