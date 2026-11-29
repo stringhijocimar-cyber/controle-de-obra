@@ -26,7 +26,7 @@ internal data class StageProgress(
 }
 
 internal fun Project.stageProgress(stage: Stage): StageProgress {
-    val materials = purchases.filter { it.stageId == stage.id }
+    val materials = ganttPurchases(stage)
     val byValue = materials.isNotEmpty() && materials.all { (it.forecast ?: 0) > 0 }
     val received = when {
         materials.isEmpty() -> null

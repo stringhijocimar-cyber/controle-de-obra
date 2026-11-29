@@ -168,7 +168,7 @@ private fun StageGanttChart(
                     }
                     if (part == "materials" && row.stage.id in expandedStages) {
                         TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") }) { Text("Lista, adicionar e vincular") }
-                        project.purchases.filter { it.stageId == row.stage.id }.forEach { order ->
+                        project.ganttPurchases(row.stage).forEach { order ->
                             GanttPurchaseCard(project, balance, order, navigate)
                         }
                     }
@@ -247,7 +247,7 @@ private fun StageGanttChart(
                                         .testTag(if (part == GanttPart.TOTAL) "gantt-row-${stage.id}" else "gantt-lane-${part.key}-${stage.id}")
                                         .background(if (index % 2 == 0) Color.White else Mist), verticalAlignment = Alignment.CenterVertically) {
                                         GanttStageLaneCells(row, evolution.getValue(stage.id), columns, height, part,
-                                            stage.laborProgress < 100 && stage.plannedEnd?.let { it < today } == true,
+                                            stage.laborProgress < 100 && row.planned?.end?.let { it < today } == true,
                                             { edit(stage.id) }, toggle, expanded)
                                         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
                                             Box(Modifier.size(chartWidth, height).then(if (part == GanttPart.INPUTS) Modifier
@@ -270,20 +270,21 @@ private fun StageGanttChart(
                                 }
                                 items(allocation.rows, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
                                     GanttLaborRow(stage, activity, timeline, today, labelWidth, chartWidth, scroll, laborInfoScroll,
-                                        schedule.period(stage.id, activity.activity.id), schedule.previousText(activity.activity)) {
+                                        schedule.period(stage.id, activity.activity.id), schedule.dependencyText(stage, activity.activity)) {
                                         navigate("atividade/${stage.id}/${activity.activity.id}") }
                                 }
                             }
                             lane(GanttPart.INPUTS)
                             if (stage.id in expandedStages) {
-                                val orders = project.purchases.filter { it.stageId == stage.id }
+                                val orders = project.ganttPurchases(stage)
                                 item(key = "materials-header-${stage.id}") {
                                     GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
                                         "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
                                     if (orders.isNotEmpty()) GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
                                 }
-                                items(orders, key = { "delivery-${it.id}" }) { order ->
-                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll) { navigate("entrega/${order.id}") }
+                                items(orders, key = { deliveryRowKey(stage.id, it.id) }) { order ->
+                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll,
+                                        if (order.stageId == stage.id) order.id else "${stage.id}-${order.id}") { navigate("entrega/${order.id}") }
                                 }
                             }
                             item(key = "end-${stage.id}") { HorizontalDivider(color = Line) }
@@ -371,7 +372,8 @@ private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, p
         append("Previsto ${row.plannedDates} · Realizado ${row.actualDates}")
         allBars.forEach { append(" · ${it.part.label}: ${it.value}") }
         row.deliveries.forEach { item -> append(" · ${item.nature.label} ${item.name}: previsto ${item.expected.dateOr()}, recebido ${item.received.dateOr()}, ${item.progress}%") }
-        append(" · Fim da execução previsto ${row.stage.plannedEnd.dateOr()}, real ${row.stage.actualEnd.dateOr()}")
+        append(" · Fim da execução previsto ${row.planned?.end.dateOr()}, real ${row.stage.actualEnd.dateOr()}")
+        if (row.stage.hasRequiredDeliveries) append(" · Mão de obra vinculada a entregas")
         row.spend.forEach { append(" · ${it.status.label} ${it.amount.costText()} em ${it.date.dateOr()}") }
     }
     Canvas(Modifier.size(width, height).testTag(if (part == GanttPart.TOTAL) "gantt-bars-${row.stage.id}" else "gantt-bars-${part.key}-${row.stage.id}")

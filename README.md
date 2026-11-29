@@ -2,6 +2,15 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.14.0 — mão de obra vinculada à entrega
+
+- A etapa inteira ou cada atividade pode exigir materiais/serviços já cadastrados. Na etapa, **Entregas necessárias** vale para todas as suas atividades; a atividade pode acrescentar suas próprias entregas.
+- A previsão começa a partir da última entrega necessária, no próprio dia do marco, respeitando um início próprio mais tarde e preservando a duração. Usa recebimento real quando informado; recebimentos parciais continuam pendentes. Sem data de uma entrega necessária, a previsão fica a definir. Datas próprias e reais não são sobrescritas.
+- O Gantt mostra os materiais exigidos junto à etapa, inclusive compras de outras etapas, sempre pelo cadastro original. Setas entrega/início são roxas tracejadas para previsão e verdes para recebimento confirmado. Abra as linhas de mão de obra e materiais para ver as setas. As três barras e as colunas compactas são mantidas.
+- Gantt, agenda, lista de atividades e relatório usam as previsões calculadas. Custos, pagamentos, parcelas e vencimentos informados continuam nos registros originais, sem duplicação.
+- Se a mão de obra não tiver vencimento informado, a estimativa do saldo acompanha o novo fim previsto. Vencimentos e parcelas informados mantêm suas datas.
+- Excluir uma compra retira suas exigências; importar remapeia as referências e preserva os vínculos já editados localmente. Backup **formato 15**, lendo formatos 1 a 14; mantém pacote e assinatura permanente para atualização.
+
 ## Versão 2.13.0 — vínculos término/início e detalhes junto à barra
 
 - Mão de obra abre suas atividades logo após a barra verde, antes da linha de materiais. Materiais/serviços abrem suas compras logo após a barra roxa, dentro da mesma etapa. Grupos vazios usam apenas uma linha de acesso à lista.

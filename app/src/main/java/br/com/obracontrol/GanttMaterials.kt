@@ -56,7 +56,7 @@ internal fun GanttMaterialsScreen(project: Project, stageId: String, save: (Proj
         ObraList { item { SheetCard { Detail("Etapa não encontrada.") } } }
         return
     }
-    val orders = project.purchases.filter { it.stageId == stageId }
+    val orders = project.ganttPurchases(stage)
     val unlinked = project.purchases.filter { it.stageId == null }
     val balance = remember(project) { Balance(project) }
     var linking by rememberSaveable { mutableStateOf(false) }

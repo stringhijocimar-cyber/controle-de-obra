@@ -22,7 +22,8 @@ internal fun GanttHelp(close: () -> Unit) {
                 Text("O total combina mão de obra e materiais/serviços com os pesos da etapa (padrão 50% / 50%). Materiais usam o recebimento informado; serviços usam a conclusão registrada na compra. Pagar não aumenta o avanço físico.")
                 Text("Cada grupo abre logo abaixo da própria linha: mão de obra abaixo da barra verde e materiais/serviços abaixo da roxa. As linhas de detalhe usam colunas; deslize seus valores para consultar início, término e atividades anteriores.")
                 Text("Vínculos de atividades são sempre término → início. Edite a atividade e escolha suas anteriores, inclusive de outras etapas. A próxima previsão respeita o dia seguinte ao término da anterior, preservando duração e um início próprio mais tarde. As setas aparecem quando as duas atividades estão abertas e visíveis. A lista de mão de obra, a agenda e o relatório usam essas previsões.")
-                Text("As três barras usam o prazo total da etapa como referência para comparar seus avanços. A linha vertical identifica hoje. Os pagamentos e as datas de cada entrega continuam disponíveis na consulta.")
+                Text("Em Entregas necessárias, vincule a etapa inteira ou uma atividade a materiais e serviços cadastrados. O início respeita a última entrega necessária; o recebimento real substitui a previsão. Recebimento parcial continua pendente. Sem data de uma entrega necessária, a previsão fica a definir.")
+                Text("Abra mão de obra e materiais para ver as setas entrega/início: roxa tracejada para previsão e verde para recebimento confirmado. As barras de mão de obra usam os prazos calculados quando existem essas entregas. A linha vertical identifica hoje. Sem vencimento da mão de obra informado, a estimativa do saldo acompanha o novo fim previsto. Pagamentos e parcelas mantêm suas datas informadas.")
                 Text("A escala automática compacta as semanas. Ao escolher Dias, as colunas se ampliam para detalhar as datas. Trocar a escala restaura o ajuste automático.")
                 Text("Ajustar mostra o período completo. Use − e + para ampliar; Ir para hoje centraliza a data atual. Deslize as barras para percorrer o período.")
                 Text("Toque nas barras para consultar datas, materiais e pagamentos. Toque no nome da etapa para editar. Semanas do Gantt seguem o calendário ISO; o calendário financeiro fecha na sexta-feira.")
@@ -51,7 +52,8 @@ internal fun GanttStageDetails(project: Project, row: GanttRow, progress: StageP
                 }
                 Text("Prevista: ${row.plannedDates}")
                 Text("Realizada: ${row.actualDates}")
-                Text("Fim previsto: ${row.stage.plannedEnd.dateOr()}")
+                Text("Fim previsto: ${row.planned?.end.dateOr()}")
+                if (row.stage.requiredPurchaseIds.isNotEmpty()) Text(project.materialAvailability(row.stage).text, color = MaterialArrival)
                 Text("Fim real: ${row.stage.actualEnd.dateOr()}")
                 Text("Avanço", fontWeight = FontWeight.Bold)
                 Text("Mão de obra ${stagePercent(progress.execution.toDouble())} · Materiais e serviços ${progress.materialsText} · Total ${progress.generalText}")
@@ -61,7 +63,7 @@ internal fun GanttStageDetails(project: Project, row: GanttRow, progress: StageP
                 if (row.deliveries.isEmpty()) Text("Nenhum material ou serviço vinculado a esta etapa.")
                 TextButton(onClick = { navigate("materiais-etapa/${row.stage.id}") }, modifier = Modifier.testTag("gantt-details-material-list-${row.stage.id}")) { Text("Lista, adicionar e vincular") }
                 TextButton(onClick = showMaterials, modifier = Modifier.testTag("gantt-show-deliveries-${row.stage.id}")) { Text("Ver materiais no Gantt") }
-                project.purchases.filter { it.stageId == row.stage.id }.forEach { order ->
+                project.ganttPurchases(row.stage).forEach { order ->
                     GanttPurchaseCard(project, balance, order, navigate)
                 }
                 HorizontalDivider()

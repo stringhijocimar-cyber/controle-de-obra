@@ -54,7 +54,7 @@ private fun GanttHeaderCell(label: String, width: Dp, tag: String = "gantt-name-
 internal fun GanttStageLaneCells(row: GanttRow, progress: StageProgress, columns: GanttColumns, height: Dp,
     part: GanttPart, overdue: Boolean, edit: () -> Unit, toggle: () -> Unit, expanded: Boolean) {
     val stage = row.stage
-    val status = if (overdue) "Atrasada" else if (row.totalPeriod == null) "Datas a definir" else stage.status
+    val status = if (overdue) "Atrasada" else if (row.totalPeriod == null || (stage.hasRequiredDeliveries && row.planned == null && stage.laborProgress < 100)) "Datas a definir" else stage.status
     val duration = if (row.totalPeriod == null) "A definir" else "${row.totalDays} d"
     val value = when (part) { GanttPart.TOTAL -> progress.generalText; GanttPart.LABOR -> "${progress.execution}%"; GanttPart.INPUTS -> progress.materials?.let(::stagePercent) ?: "—" }
     val color = when (part) { GanttPart.TOTAL -> Color.Black; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }

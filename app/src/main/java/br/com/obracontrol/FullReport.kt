@@ -712,13 +712,14 @@ internal object FullReport {
                     2 to evolutions.mapNotNull { it.materials }.takeIf { it.isNotEmpty() }?.average()?.let(::stagePercent).orEmpty(),
                     3 to stagePercent(project.generalStageProgress)))
             paragraph("O avanço geral pondera mão de obra e recebimento/conclusão de materiais e serviços. Sem compras vinculadas, acompanha a mão de obra. A coluna Mat./serv. considera as etapas com esses itens. Pagamentos não alteram esses percentuais.")
+            val deliverySchedule = ActivitySchedule(project)
             tableTitle("CONCILIAÇÃO E CRONOGRAMA FÍSICO-FINANCEIRO")
             table(listOf("ETAPA / OBSERVAÇÕES", "PREVISTO", "REALIZADO", "AVANÇO", "VALOR PREVISTO", "PAGO EFETIVO", "A PAGAR / VENCIMENTO", "PAGO A MAIOR"),
                 listOf(171f, 90f, 90f, 65f, 94f, 90f, 95f, 79f), project.stages.map { stage ->
                     val paid = total.paid(CostKind.LABOR, stage.id)
                     val next = project.nextPendingPosition(CostKind.LABOR, stage.id)
-                    listOf(listOf(stage.name, stage.notes).filter(String::isNotBlank).joinToString("\n"),
-                        "${stage.plannedStart.dateOr()} a ${stage.plannedEnd.dateOr()}", "${stage.actualStart.dateOr()} a ${stage.actualEnd.dateOr()}",
+                    listOf(listOf(stage.name, stage.notes, if (stage.requiredPurchaseIds.isEmpty()) "" else project.materialAvailability(stage).let { it.purchases.joinToString("; ") { order -> "Entrega: ${order.name}" } + "\n" + it.text }).filter(String::isNotBlank).joinToString("\n"),
+                        (if (stage.hasRequiredDeliveries) deliverySchedule.stagePeriods[stage.id]?.dates() ?: UNDEFINED else "${stage.plannedStart.dateOr()} a ${stage.plannedEnd.dateOr()}"), "${stage.actualStart.dateOr()} a ${stage.actualEnd.dateOr()}",
                         "${stage.laborProgress}%\n${stage.status}", stage.budget.costText(), paid.brl(),
                         "${stage.budget?.let { (it - paid).coerceAtLeast(0) }.costText()}\n${(next?.date ?: stage.dueDate).dateOr("Sem data")}" +
                             if (next?.estimatedDate == true) "\nEstimativa pelo fim previsto" else "",
@@ -733,13 +734,13 @@ internal object FullReport {
                 section("MÃO DE OBRA | ATIVIDADES", "Detalhamento do valor da etapa · Valores rateados são estimativas")
                 paragraph("O saldo da etapa é dividido entre as atividades sem valor próprio. Valores informados são mantidos. Os pagamentos e o total financeiro pertencem à etapa; o detalhamento das atividades compõe esse mesmo valor.")
                 val activitySchedule = ActivitySchedule(project)
-                paragraph("Vínculos término → início: a próxima atividade respeita o dia seguinte ao término da anterior. As datas previstas abaixo incluem os vínculos.")
-                table(listOf("ETAPA", "ATIVIDADE", "ESTIMADO", "CRITÉRIO", "AVANÇO", "PREVISTO", "REALIZADO", "ANTERIOR T→I"),
+                paragraph("Vínculos término → início: a próxima atividade respeita o dia seguinte ao término da anterior. Entregas necessárias permitem iniciar no próprio dia da última entrega, usando o recebimento real quando registrado. As datas previstas abaixo incluem os vínculos; os vencimentos informados mantêm suas datas.")
+                table(listOf("ETAPA", "ATIVIDADE", "ESTIMADO", "CRITÉRIO", "AVANÇO", "PREVISTO", "REALIZADO", "VÍNCULOS / ENTREGAS"),
                     listOf(100f, 140f, 80f, 65f, 55f, 110f, 105f, 125f), project.stages.flatMap { stage ->
                         stage.laborAllocation().rows.map { row -> listOf(stage.name, row.activity.name, row.amount.costText(),
                             if (row.automatic) "Rateado" else if (row.activity.cost != null) "Informado" else UNDEFINED,
                             "${row.activity.progress}%", activitySchedule.period(stage.id, row.activity.id)?.dates() ?: UNDEFINED, row.activity.actual?.dates() ?: UNDEFINED,
-                            activitySchedule.previousText(row.activity).ifBlank { "—" }) }
+                            activitySchedule.dependencyText(stage, row.activity).ifBlank { "—" }) }
                     }, "Nenhuma atividade cadastrada.")
             }
         }

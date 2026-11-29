@@ -27,7 +27,7 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
     val paid = balance.paid(CostKind.LABOR, stageId)
     val scroll = rememberScrollState()
     val columns = listOf(CompactColumn("Estimado", 100.dp, true), CompactColumn("Critério", 82.dp),
-        CompactColumn("Avanço", 60.dp), CompactColumn("Previsto", 150.dp), CompactColumn("Realizado", 150.dp))
+        CompactColumn("Avanço", 60.dp), CompactColumn("Previsto", 150.dp), CompactColumn("Realizado", 150.dp), CompactColumn("Entrega necessária", 200.dp))
     LazyColumn(Modifier.fillMaxSize().testTag("labor-table-list"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Heading(stage.name, "Mão de obra · atividades da etapa")
@@ -41,6 +41,8 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
                 TextButton(onClick = { navigate("agenda") }, modifier = Modifier.height(32.dp)) { Text("Agenda") }
             }
             Text("Valores em branco recebem o saldo da etapa em partes iguais. Valores próprios são preservados. Os centavos são ajustados no rateio.", fontSize = 11.sp, color = Muted)
+            if (stage.requiredPurchaseIds.isNotEmpty()) Text(project.materialAvailability(stage).text,
+                Modifier.testTag("labor-material-release-${stage.id}"), color = if (project.materialAvailability(stage).confirmed) Green else Amber, fontSize = 12.sp)
             if (stage.budget == null) Text("Informe o valor da etapa para calcular o rateio.", color = Amber, fontSize = 12.sp)
             if (allocation.excess > 0) Text("Valores informados acima da etapa: ${allocation.excess.brl()}. Confira os valores ou a estimativa da etapa.", color = Amber, fontSize = 12.sp)
             if ((allocation.undistributed ?: 0) > 0) Text("Saldo ainda sem atividade: ${allocation.undistributed.costText()}", color = Amber, fontSize = 12.sp)
@@ -52,7 +54,8 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
             val activity = row.activity
             CompactTableRow("labor-row-${activity.id}", activity.name, stage.name, columns,
                 listOf(row.amount.costText(), if (row.automatic) "Rateado" else if (activity.cost != null) "Informado" else "Sem valor",
-                    "${activity.progress}%", schedule.period(stage.id, activity.id)?.dates() ?: UNDEFINED, activity.actual?.dates() ?: UNDEFINED),
+                    "${activity.progress}%", schedule.period(stage.id, activity.id)?.dates() ?: UNDEFINED, activity.actual?.dates() ?: UNDEFINED,
+                    project.materialAvailability(stage, activity).let { material -> if (material.purchases.isEmpty()) "—" else material.purchases.joinToString("; ") { it.name } + "\n" + material.text }),
                 scroll, LaborRowTint) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { navigate("atividade/$stageId/${activity.id}") }, modifier = Modifier.height(32.dp).testTag("labor-edit-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Editar atividade", fontSize = 11.sp) }
@@ -85,12 +88,14 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
     var actualEnd by rememberSaveable { mutableStateOf(activity.actualEnd.dateText()) }
     var notes by rememberSaveable { mutableStateOf(activity.notes) }
     var predecessorKeys by rememberSaveable { mutableStateOf(ArrayList(activity.predecessors.map { it.key })) }
+    var requiredPurchaseIds by rememberSaveable { mutableStateOf(ArrayList(activity.requiredPurchaseIds)) }
     val schedule = remember(project) { ActivitySchedule(project) }
     val forbidden = remember(schedule, stageId, activity.id) { schedule.successorsOf(ActivityRef(stageId, activity.id)) + ActivityRef(stageId, activity.id) }
     fun read() = activity.copy(name = name.trim(), cost = parseMoney(cost), progress = progress.toIntOrNull()
         ?: throw IllegalArgumentException("Informe o avanço de 0 a 100%."), plannedStart = parseDate(start), plannedEnd = parseDate(end),
         actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd), notes = notes.trim(),
-        predecessors = predecessorKeys.map { key -> requireNotNull(schedule.nodes.keys.firstOrNull { it.key == key }) { "A atividade anterior não existe mais." } })
+        predecessors = predecessorKeys.map { key -> requireNotNull(schedule.nodes.keys.firstOrNull { it.key == key }) { "A atividade anterior não existe mais." } },
+        requiredPurchaseIds = requiredPurchaseIds.toList())
     fun persist() { save(project.recordLaborActivity(stageId, read())) }
     Form(remove = if (existing == null) null else ({ save(project.removeLaborActivity(stageId, id)); back() }),
         deletePrompt = "Excluir esta atividade? Seus vínculos serão removidos das sucessoras e o saldo rateado será redistribuído entre as demais atividades sem valor próprio.",
@@ -125,12 +130,13 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
             listOf("" to "Adicionar vínculo") + options.map { it.ref.key to it.label }) { selected ->
             if (selected.isNotEmpty() && selected !in predecessorKeys) predecessorKeys = ArrayList(predecessorKeys + selected)
         }
-        if (predecessorKeys.isNotEmpty()) {
+        MaterialRequirementFields(project, requiredPurchaseIds, stage.requiredPurchaseIds) { requiredPurchaseIds = ArrayList(it) }
+        if (predecessorKeys.isNotEmpty() || requiredPurchaseIds.isNotEmpty() || stage.requiredPurchaseIds.isNotEmpty()) {
             val linkedPeriod = runCatching { read() }.getOrNull()?.let { draft ->
                 runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(stage.copy(
                     activities = stage.activities.upsert(draft, LaborActivity::id)), Stage::id))).period(stageId, draft.id) }.getOrNull()
             }
-            LedgerLine("Previsão com vínculos", linkedPeriod?.dates() ?: "Defina as datas da atividade anterior")
+            LedgerLine("Previsão com vínculos", linkedPeriod?.dates() ?: "Defina as datas das atividades e entregas anteriores")
         }
         CalendarField("Início real da atividade", actualStart, { actualStart = it })
         CalendarField("Fim real da atividade", actualEnd, { actualEnd = it; if (it.isNotBlank()) progress = "100" })

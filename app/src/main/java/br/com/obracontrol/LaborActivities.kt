@@ -8,6 +8,7 @@ internal data class LaborActivity(
     val progress: Int = 0, val plannedStart: LocalDate? = null, val plannedEnd: LocalDate? = null,
     val actualStart: LocalDate? = null, val actualEnd: LocalDate? = null, val notes: String = "",
     val predecessors: List<ActivityRef> = emptyList(),
+    val requiredPurchaseIds: List<String> = emptyList(),
 ) {
     fun validate() {
         require(name.isNotBlank()) { "Informe o nome da atividade." }
