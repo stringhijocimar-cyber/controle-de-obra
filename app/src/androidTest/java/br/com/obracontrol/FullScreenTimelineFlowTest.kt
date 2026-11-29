@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -80,7 +79,7 @@ class FullScreenTimelineFlowTest {
             app.waitUntil(5_000) { !app.activity.window.decorView.hasWindowFocus() }
             app.waitForIdle()
             app.onNodeWithTag("full-screen-chart").assertIsDisplayed()
-            androidx.test.espresso.Espresso.pressBack()
+            assertTrue(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
             app.waitUntil(10_000) { app.onAllNodesWithTag("full-screen-chart").fetchSemanticsNodes().isEmpty() }
             app.onNodeWithTag("full-screen-chart").assertDoesNotExist()
             assertEquals(project, store.load())
