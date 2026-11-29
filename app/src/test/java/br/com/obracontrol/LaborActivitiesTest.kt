@@ -21,7 +21,7 @@ class LaborActivitiesTest {
         assertTrue(rows.all { it.automatic && it.activity.cost == null })
         assertEquals(40, added.stages.single().laborProgress)
         val json = JSONObject(ProjectCodec.encode(added))
-        assertEquals(15, json.getInt("version"))
+        assertEquals(16, json.getInt("version"))
         assertTrue(json.getJSONArray("stages").getJSONObject(0).getJSONArray("activities").getJSONObject(0).isNull("costCents"))
         assertEquals(added, ProjectCodec.decode(json.toString()))
     }
@@ -58,7 +58,11 @@ class LaborActivitiesTest {
         assertEquals(Balance(project).total, Balance(added).total)
         assertEquals(Balance(project).paid, Balance(added).paid)
         assertEquals(Balance(project).laborToPay, Balance(added).laborToPay)
-        assertEquals(CostPaymentCalendar(project).entries, CostPaymentCalendar(added).entries)
+        assertEquals(project.payments, added.payments)
+        assertEquals(project.scheduledPayments, added.scheduledPayments)
+        // Explicit parcel dates and posted payments stay fixed; target metadata can expose the new forecast.
+        assertEquals(CostPaymentCalendar(project).entries.map { listOf(it.key, it.date, it.amount, it.paid, it.label) },
+            CostPaymentCalendar(added).entries.map { listOf(it.key, it.date, it.amount, it.paid, it.label) })
         assertEquals(project.payments, added.payments)
         assertEquals(project.scheduledPayments, added.scheduledPayments)
         assertEquals(added, added.recordLaborActivities(stage.id, tasks))
@@ -87,7 +91,11 @@ class LaborActivitiesTest {
         assertEquals(day.plusDays(40), agenda.single { it.activityId == tasks.first().id }.date)
         val rows = added.ganttRows(day, LaborSpendCalendar(added, Balance(added)))
         assertTrue(GanttAxis.from(rows)!!.end >= day.plusDays(40))
-        assertEquals(CostPaymentCalendar(project).entries, CostPaymentCalendar(added).entries)
+        assertEquals(project.payments, added.payments)
+        assertEquals(project.scheduledPayments, added.scheduledPayments)
+        // Explicit parcel dates and posted payments stay fixed; target metadata can expose the new forecast.
+        assertEquals(CostPaymentCalendar(project).entries.map { listOf(it.key, it.date, it.amount, it.paid, it.label) },
+            CostPaymentCalendar(added).entries.map { listOf(it.key, it.date, it.amount, it.paid, it.label) })
         val partialDates = added.stages.single().copy(plannedEnd = null, activities = tasks)
         val partialProject = project.copy(stages = listOf(partialDates))
         assertNotNull(GanttAxis.from(partialProject.ganttRows(day, LaborSpendCalendar(partialProject, Balance(partialProject)))))

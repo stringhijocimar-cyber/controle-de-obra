@@ -24,10 +24,11 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
     val balance = remember(project) { Balance(project) }
     val allocation = stage.laborAllocation()
     val schedule = remember(project) { ActivitySchedule(project) }
+    val criticalPath = remember(schedule) { CriticalPath(schedule) }
     val paid = balance.paid(CostKind.LABOR, stageId)
     val scroll = rememberScrollState()
     val columns = listOf(CompactColumn("Estimado", 100.dp, true), CompactColumn("Critério", 82.dp),
-        CompactColumn("Avanço", 60.dp), CompactColumn("Previsto", 150.dp), CompactColumn("Realizado", 150.dp), CompactColumn("Entrega necessária", 200.dp))
+        CompactColumn("Avanço", 60.dp), CompactColumn("Previsto", 150.dp), CompactColumn("Realizado", 150.dp), CompactColumn("Entrega necessária", 200.dp), CompactColumn("Folga", 80.dp))
     LazyColumn(Modifier.fillMaxSize().testTag("labor-table-list"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Heading(stage.name, "Mão de obra · atividades da etapa")
@@ -50,12 +51,12 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
         }
         if (allocation.rows.isEmpty()) item { Text("Nenhuma atividade cadastrada. Adicione uma ou várias descrições para detalhar a mão de obra.", fontSize = 13.sp) }
         if (allocation.rows.isNotEmpty()) stickyHeader { CompactTableHeader("Atividade", columns, scroll) }
-        items(allocation.rows, key = { it.activity.id }) { row ->
+        items(schedule.orderedActivities(stage), key = { it.activity.id }) { row ->
             val activity = row.activity
             CompactTableRow("labor-row-${activity.id}", activity.name, stage.name, columns,
                 listOf(row.amount.costText(), if (row.automatic) "Rateado" else if (activity.cost != null) "Informado" else "Sem valor",
                     "${activity.progress}%", schedule.period(stage.id, activity.id)?.dates() ?: UNDEFINED, activity.actual?.dates() ?: UNDEFINED,
-                    project.materialAvailability(stage, activity).let { material -> if (material.purchases.isEmpty()) "—" else material.purchases.joinToString("; ") { it.name } + "\n" + material.text }),
+                    project.materialAvailability(stage, activity).let { material -> if (material.purchases.isEmpty()) "—" else material.purchases.joinToString("; ") { it.name } + "\n" + material.text }, criticalPath.activitySlack(stage.id, activity.id)?.let { "$it d" } ?: UNDEFINED),
                 scroll, LaborRowTint) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { navigate("atividade/$stageId/${activity.id}") }, modifier = Modifier.height(32.dp).testTag("labor-edit-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Editar atividade", fontSize = 11.sp) }
@@ -131,7 +132,7 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
             if (selected.isNotEmpty() && selected !in predecessorKeys) predecessorKeys = ArrayList(predecessorKeys + selected)
         }
         MaterialRequirementFields(project, requiredPurchaseIds, stage.requiredPurchaseIds) { requiredPurchaseIds = ArrayList(it) }
-        if (predecessorKeys.isNotEmpty() || requiredPurchaseIds.isNotEmpty() || stage.requiredPurchaseIds.isNotEmpty()) {
+        if (predecessorKeys.isNotEmpty() || requiredPurchaseIds.isNotEmpty() || stage.requiredPurchaseIds.isNotEmpty() || stage.predecessorStageIds.isNotEmpty()) {
             val linkedPeriod = runCatching { read() }.getOrNull()?.let { draft ->
                 runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(stage.copy(
                     activities = stage.activities.upsert(draft, LaborActivity::id)), Stage::id))).period(stageId, draft.id) }.getOrNull()

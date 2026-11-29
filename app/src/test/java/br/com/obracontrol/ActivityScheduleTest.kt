@@ -66,7 +66,7 @@ class ActivityScheduleTest {
     @Test fun backup14KeepsLinksAndBackup13HasNoImplicitDependencies() {
         val p = work(task("A"), task("B", refs = listOf(ref("A"))))
         val encoded = ProjectCodec.encode(p)
-        assertEquals(15, JSONObject(encoded).getInt("version")); assertEquals(p, ProjectCodec.decode(encoded))
+        assertEquals(16, JSONObject(encoded).getInt("version")); assertEquals(p, ProjectCodec.decode(encoded))
         val old = JSONObject(encoded).put("version", 13)
         val activities = old.getJSONArray("stages").getJSONObject(0).getJSONArray("activities")
         repeat(activities.length()) { activities.getJSONObject(it).remove("predecessors") }

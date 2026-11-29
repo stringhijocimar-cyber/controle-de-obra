@@ -27,7 +27,7 @@ import java.time.LocalDate
 
 @Composable
 internal fun GanttLaborRow(stage: Stage, row: LaborAllocationRow, timeline: GanttTimeline, today: LocalDate,
-    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, period: GanttPeriod?, previous: String, edit: () -> Unit) {
+    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, period: GanttPeriod?, previous: String, critical: Boolean = false, edit: () -> Unit) {
     val activity = row.activity
     val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(LaborRowTint), verticalAlignment = Alignment.CenterVertically) {
@@ -37,7 +37,7 @@ internal fun GanttLaborRow(stage: Stage, row: LaborAllocationRow, timeline: Gant
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
             Canvas(Modifier.size(chartWidth, height).testTag("gantt-activity-${stage.id}-${activity.id}")
                 .clickable(onClickLabel = "Editar ${activity.name}", onClick = edit).semantics {
-                    contentDescription = "${activity.name} · ${row.amount.costText()} · ${activity.progress}% · Previsto ${period?.dates() ?: UNDEFINED} · Real ${activity.actual?.dates() ?: UNDEFINED}"
+                    contentDescription = "${activity.name} · ${row.amount.costText()} · ${activity.progress}% · Previsto ${period?.dates() ?: UNDEFINED} · Real ${activity.actual?.dates() ?: UNDEFINED}" + if (critical) " · Caminho crítico · Folga zero" else ""
                 }) {
                 timeline.gridDates(chartWidth.value).forEach { date ->
                     val x = size.width * timeline.axis.boundary(date)
@@ -48,6 +48,7 @@ internal fun GanttLaborRow(stage: Stage, row: LaborAllocationRow, timeline: Gant
                     val right = size.width * timeline.axis.boundary(it.end.plusDays(1))
                     val width = (right - left).coerceAtLeast(1.dp.toPx())
                     val top = (size.height - 10.dp.toPx()) / 2f
+                    if (critical) drawRoundRect(CriticalRed, Offset(left - 1.dp.toPx(), top - 2.dp.toPx()), Size(width + 2.dp.toPx(), 14.dp.toPx()), CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                     drawRoundRect(Green.copy(alpha = 0.18f), Offset(left, top), Size(width, 10.dp.toPx()), CornerRadius(3.dp.toPx()))
                     if (activity.progress > 0) drawRoundRect(Green, Offset(left, top), Size(width * activity.progress / 100f, 10.dp.toPx()), CornerRadius(3.dp.toPx()))
                 }

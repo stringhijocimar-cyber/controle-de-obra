@@ -52,9 +52,9 @@ private fun GanttHeaderCell(label: String, width: Dp, tag: String = "gantt-name-
 
 @Composable
 internal fun GanttStageLaneCells(row: GanttRow, progress: StageProgress, columns: GanttColumns, height: Dp,
-    part: GanttPart, overdue: Boolean, edit: () -> Unit, toggle: () -> Unit, expanded: Boolean) {
+    part: GanttPart, overdue: Boolean, edit: () -> Unit, toggle: () -> Unit, expanded: Boolean, critical: Boolean = false) {
     val stage = row.stage
-    val status = if (overdue) "Atrasada" else if (row.totalPeriod == null || (stage.hasRequiredDeliveries && row.planned == null && stage.laborProgress < 100)) "Datas a definir" else stage.status
+    val status = if (overdue) "Atrasada" else if (row.totalPeriod == null || (stage.hasScheduleConstraints && row.planned == null && stage.laborProgress < 100)) "Datas a definir" else stage.status
     val duration = if (row.totalPeriod == null) "A definir" else "${row.totalDays} d"
     val value = when (part) { GanttPart.TOTAL -> progress.generalText; GanttPart.LABOR -> "${progress.execution}%"; GanttPart.INPUTS -> progress.materials?.let(::stagePercent) ?: "—" }
     val color = when (part) { GanttPart.TOTAL -> Color.Black; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }
@@ -66,7 +66,7 @@ internal fun GanttStageLaneCells(row: GanttRow, progress: StageProgress, columns
         if (part == GanttPart.TOTAL) {
             Column(Modifier.width(columns.name).padding(horizontal = 6.dp)
                 .clickable(role = Role.Button, onClickLabel = "Editar etapa", onClick = edit).testTag("gantt-edit-${stage.id}")) {
-                Text(stage.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                Text(stage.name, color = if (critical) CriticalRed else Navy, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                     maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis)
                 if (!columns.wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(status, Modifier.weight(1f), color = if (overdue) Amber else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

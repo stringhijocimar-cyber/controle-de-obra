@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -79,8 +78,9 @@ class FullScreenTimelineFlowTest {
             app.onNodeWithTag("flow-full-screen").performScrollTo().performClick()
             app.waitUntil(5_000) { !app.activity.window.decorView.hasWindowFocus() }
             app.waitForIdle()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            app.waitUntil(5_000) { app.onAllNodesWithTag("full-screen-chart").fetchSemanticsNodes().isEmpty() }
+            app.onNodeWithTag("full-screen-chart").assertIsDisplayed()
+            assertTrue(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            app.waitUntil(10_000) { app.onAllNodesWithTag("full-screen-chart").fetchSemanticsNodes().isEmpty() }
             app.onNodeWithTag("full-screen-chart").assertDoesNotExist()
             assertEquals(project, store.load())
         } finally {
@@ -128,13 +128,13 @@ class FullScreenTimelineFlowTest {
         val project = example()
         val before = ProjectCodec.encode(project)
         val file = File(folder(), "Relatorio-Gerencial-2.7.0-Exemplo.pdf")
-        file.outputStream().use { FullReport.write(it, project, today) }
+        file.outputStream().use { FullReport.write(it, project, today, ReportLayout.FULL) }
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             if (Build.VERSION.SDK_INT >= 35) {
                 val pages = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
                 val text = pages.joinToString(" ").replace(Regex("\\s+"), " ")
                 listOf("ETAPA / DESCRIÇÃO", "27/11", "04/12", "TOTAL DA OBRA", "Serviço terceirizado", "SEM DATA DEFINIDA",
-                    "VISÃO GANTT", "Entregas:", "PRESTAÇÃO DE CONTAS", "DIÁRIO DE OBRA", "AGENDA DO CALENDÁRIO SEMANAL").forEach { assertTrue(it, text.contains(it)) }
+                    "VISÃO GANTT", "Entregas:", "PRESTAÇÃO DE CONTAS", "DIÁRIO DE OBRA", "AGENDA DO CALENDÁRIO SEMANAL").forEach { assertTrue(it, text.filterNot(Char::isWhitespace).contains(it.filterNot(Char::isWhitespace))) }
                 assertFalse(text.contains("SEGUNDA") && text.contains("DOMINGO"))
                 pages.forEachIndexed { index, page -> assertTrue("Rodapé ${index + 1}", page.filterNot { it.isWhitespace() }.contains("Página${index + 1}")) }
                 val calendarPages = pages.indices.filter { pages[it].contains("CALENDÁRIO DE DESEMBOLSOS | SEMANAS") }

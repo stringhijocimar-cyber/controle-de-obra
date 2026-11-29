@@ -77,7 +77,7 @@ class ReportTablesFlowTest {
     private fun export(project: Project, name: String): List<String> {
         val folder = File(app.activity.filesDir, "screenshots").apply { mkdirs() }
         val report = File(folder, name)
-        report.outputStream().use { FullReport.write(it, project, today) }
+        report.outputStream().use { FullReport.write(it, project, today, ReportLayout.FULL) }
         return PdfRenderer(ParcelFileDescriptor.open(report, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             assertTrue(pdf.pageCount >= 10)
             (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page ->

@@ -81,6 +81,9 @@ internal fun StageGantt(
     var zoomName by rememberSaveable { mutableStateOf(GanttZoom.AUTO.name) }
     var zoomAnchor by remember { mutableStateOf<Float?>(null) }
     var help by rememberSaveable { mutableStateOf(false) }
+    var criticalDialog by rememberSaveable { mutableStateOf(false) }
+    var highlightCritical by rememberSaveable { mutableStateOf(true) }
+    val criticalPath = remember(project) { CriticalPath(ActivitySchedule(project)) }
     var selectedStage by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var expandedLaborStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -115,9 +118,10 @@ internal fun StageGantt(
                 StageGanttChart(project, spend, today, scroll, { fullScreen = false; edit(it) }, scale, listState,
                     GanttZoom.valueOf(zoomName), zoomAnchor, { next, anchor -> zoomAnchor = anchor; zoomName = next.name },
                     { zoomAnchor = null }, { help = true }, { selectedStage = it }, expandedStages, ::toggleMaterials, ::openLinked,
-                    expandedLaborStages, ::toggleLabor)
+                    expandedLaborStages, ::toggleLabor, criticalPath, highlightCritical, { criticalDialog = true })
             }
         }
+        if (criticalDialog) CriticalPathDialog(criticalPath, highlightCritical, { highlightCritical = it }, { criticalDialog = false })
         if (help) GanttHelp { help = false }
         selectedStage?.let { id -> detailRows.firstOrNull { it.stage.id == id }?.let { row ->
             GanttStageDetails(project, row, project.stageProgress(row.stage), today, { selectedStage = null }, {
@@ -136,6 +140,7 @@ private fun StageGanttChart(
     help: () -> Unit, inspect: (String) -> Unit, expandedStages: List<String>, toggleMaterials: (String) -> Unit,
     navigate: (String) -> Unit,
     expandedLaborStages: List<String>, toggleLabor: (String) -> Unit,
+    criticalPath: CriticalPath, highlightCritical: Boolean, openCritical: () -> Unit,
 ) {
     val stages = project.stages
     val balance = remember(project) { Balance(project) }
@@ -146,9 +151,10 @@ private fun StageGanttChart(
     val rows = remember(project, spend, today) { project.ganttRows(today, spend) }
     val axis = remember(rows) { GanttAxis.from(rows) }
     if (axis == null) {
-        ObraList {
+        ObraList(Modifier.testTag("gantt-undated-list")) {
             item {
                 SheetCard {
+                    TextButton(onClick = openCritical, modifier = Modifier.height(28.dp).testTag("gantt-critical-path")) { Text("Caminho crítico") }
                     Detail(if (stages.isEmpty()) "Cadastre a primeira etapa para montar o cronograma."
                         else "Informe as datas da etapa ou das entregas para montar a linha do tempo.")
                 }
@@ -162,7 +168,7 @@ private fun StageGanttChart(
                         afterPart = { part ->
                     if (part == "execution" && row.stage.id in expandedLaborStages) {
                         TextButton(onClick = { navigate("mao-obra/${row.stage.id}") }, modifier = Modifier.testTag("gantt-labor-list-${row.stage.id}")) { Text("Atividades de mão de obra") }
-                        row.stage.laborAllocation().rows.forEach { allocation ->
+                        schedule.orderedActivities(row.stage).forEach { allocation ->
                             TextButton(onClick = { navigate("atividade/${row.stage.id}/${allocation.activity.id}") }) { Text("${allocation.activity.name} · ${allocation.amount.costText()} · ${allocation.activity.progress}%") }
                         }
                     }
@@ -174,8 +180,10 @@ private fun StageGanttChart(
                     }
                     })
                     LedgerLine("Mão de obra", row.stage.budget.costText())
-                    TextButton(onClick = { inspect(row.stage.id) }) { Text("Detalhes da etapa") }
-                    TextButton(onClick = { edit(row.stage.id) }) { Text("Editar etapa") }
+                    Row {
+                        TextButton(onClick = { inspect(row.stage.id) }, modifier = Modifier.height(32.dp)) { Text("Detalhes da etapa") }
+                        TextButton(onClick = { edit(row.stage.id) }, modifier = Modifier.height(32.dp)) { Text("Editar etapa") }
+                    }
                 }
             }
         }
@@ -221,6 +229,9 @@ private fun StageGanttChart(
                 }, modifier = Modifier.height(32.dp).testTag("gantt-today"), contentPadding = PaddingValues(5.dp)) { Text("Ir para hoje", style = MaterialTheme.typography.labelSmall) }
                 TextButton(onClick = help, modifier = Modifier.height(32.dp).testTag("gantt-help"), contentPadding = PaddingValues(5.dp)) { Text("Como ler", style = MaterialTheme.typography.labelSmall) }
             }
+            TextButton(onClick = openCritical, modifier = Modifier.fillMaxWidth().height(28.dp).testTag("gantt-critical-path"), contentPadding = PaddingValues(0.dp)) {
+                Text(criticalPath.summary, color = if (criticalPath.complete) CriticalRed else Amber, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (timeline.condensed) Detail("Período extenso: algumas datas intermediárias ficam ocultas para manter a leitura.")
             Surface(
                 modifier = Modifier.fillMaxWidth().weight(1f).testTag("gantt-table"),
@@ -248,11 +259,11 @@ private fun StageGanttChart(
                                         .background(if (index % 2 == 0) Color.White else Mist), verticalAlignment = Alignment.CenterVertically) {
                                         GanttStageLaneCells(row, evolution.getValue(stage.id), columns, height, part,
                                             stage.laborProgress < 100 && row.planned?.end?.let { it < today } == true,
-                                            { edit(stage.id) }, toggle, expanded)
+                                            { edit(stage.id) }, toggle, expanded, highlightCritical && stage.id in criticalPath.criticalStages)
                                         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
                                             Box(Modifier.size(chartWidth, height).then(if (part == GanttPart.INPUTS) Modifier
                                                 .testTag("gantt-material-lane-${stage.id}").clickable(role = Role.Button, onClick = toggle) else Modifier)) {
-                                                StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, height, part,
+                                                StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, height, part, highlightCritical && stage.id in criticalPath.criticalStages,
                                                     if (part == GanttPart.TOTAL) ({ inspect(stage.id) }) else toggle)
                                             }
                                         }
@@ -263,20 +274,21 @@ private fun StageGanttChart(
                             lane(GanttPart.LABOR)
                             if (stage.id in expandedLaborStages) {
                                 val allocation = stage.laborAllocation()
+                                val activities = schedule.orderedActivities(stage)
                                 item(key = "labor-header-${stage.id}") {
                                     GanttInlineHeading("Mão de obra · ${allocation.rows.size}", stage.budget.costText(), LaborRowTint,
                                         "gantt-labor-list-${stage.id}") { navigate("mao-obra/${stage.id}") }
                                     if (allocation.rows.isNotEmpty()) GanttInlineColumns(labelWidth, laborInfoScroll, Green, true, fontScale)
                                 }
-                                items(allocation.rows, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
+                                items(activities, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
                                     GanttLaborRow(stage, activity, timeline, today, labelWidth, chartWidth, scroll, laborInfoScroll,
-                                        schedule.period(stage.id, activity.activity.id), schedule.dependencyText(stage, activity.activity)) {
+                                        schedule.period(stage.id, activity.activity.id), schedule.dependencyText(stage, activity.activity), highlightCritical && ActivityRef(stage.id, activity.activity.id) in criticalPath.criticalActivities) {
                                         navigate("atividade/${stage.id}/${activity.activity.id}") }
                                 }
                             }
                             lane(GanttPart.INPUTS)
                             if (stage.id in expandedStages) {
-                                val orders = project.ganttPurchases(stage)
+                                val orders = project.ganttPurchases(stage).sortedWith(compareBy(nullsLast()) { it.availabilityDate })
                                 item(key = "materials-header-${stage.id}") {
                                     GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
                                         "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
@@ -284,13 +296,13 @@ private fun StageGanttChart(
                                 }
                                 items(orders, key = { deliveryRowKey(stage.id, it.id) }) { order ->
                                     GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll,
-                                        if (order.stageId == stage.id) order.id else "${stage.id}-${order.id}") { navigate("entrega/${order.id}") }
+                                        if (order.stageId == stage.id) order.id else "${stage.id}-${order.id}", highlightCritical && order.id in criticalPath.criticalMaterials) { navigate("entrega/${order.id}") }
                                 }
                             }
                             item(key = "end-${stage.id}") { HorizontalDivider(color = Line) }
                         }
                     }
-                    GanttDependencyOverlay(schedule, timeline.axis, listState, labelWidth, chartWidth, scroll)
+                    GanttDependencyOverlay(schedule, timeline.axis, listState, labelWidth, chartWidth, scroll, criticalPath.takeIf { highlightCritical })
                     }
 
                 }
@@ -364,12 +376,13 @@ private fun DateAxis(timeline: GanttTimeline, width: Dp, height: Dp, scroll: Scr
 
 @Composable
 private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, progress: StageProgress,
-    width: Dp, height: Dp, part: GanttPart, inspect: () -> Unit) {
+    width: Dp, height: Dp, part: GanttPart, critical: Boolean, inspect: () -> Unit) {
     val axis = timeline.axis
     val allBars = row.progressBars(progress)
     val bars = allBars.filter { it.part == part }
     val description = buildString {
         append("Previsto ${row.plannedDates} · Realizado ${row.actualDates}")
+        if (critical) append(" · Caminho crítico · Folga zero")
         allBars.forEach { append(" · ${it.part.label}: ${it.value}") }
         row.deliveries.forEach { item -> append(" · ${item.nature.label} ${item.name}: previsto ${item.expected.dateOr()}, recebido ${item.received.dateOr()}, ${item.progress}%") }
         append(" · Fim da execução previsto ${row.planned?.end.dateOr()}, real ${row.stage.actualEnd.dateOr()}")
@@ -396,6 +409,7 @@ private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, p
                 val left = size.width * axis.boundary(period.start)
                 val right = size.width * axis.boundary(period.end.plusDays(1))
                 val totalWidth = (right - left).coerceAtLeast(1.dp.toPx())
+                if (critical && part != GanttPart.INPUTS) drawRoundRect(CriticalRed, Offset(left - 1.dp.toPx(), top - 2.dp.toPx()), Size(totalWidth + 2.dp.toPx(), barHeight + 4.dp.toPx()), CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 if (bar.part == GanttPart.TOTAL) {
                     drawSummaryBar(left, top, totalWidth, bar.fraction)
                 } else {

@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
         var confirmReplace by remember { mutableStateOf(false) }
         var activeFileOperation by remember { mutableStateOf(false) }
         var exportedPdf by rememberSaveable { mutableStateOf<String?>(null) }
+        var pendingPdfLayout by rememberSaveable { mutableStateOf(ReportLayout.COMPACT.name) }
         val snackbar = remember { SnackbarHostState() }
         val listState = rememberSaveableStateHolder()
         val scope = rememberCoroutineScope()
@@ -119,9 +120,10 @@ class MainActivity : ComponentActivity() {
         val makePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
             if (uri != null) {
                 val snapshot = project
+                val layout = ReportLayout.valueOf(pendingPdfLayout)
                 runFileOperation {
                     withContext(Dispatchers.IO) {
-                        contentResolver.openOutputStream(uri, "wt")?.use { FullReport.write(it, snapshot) }
+                        contentResolver.openOutputStream(uri, "wt")?.use { FullReport.write(it, snapshot, layout = layout) }
                             ?: throw IOException("Sem acesso ao PDF")
                     }
                     exportedPdf = uri.toString()
@@ -266,7 +268,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Section.REPORT -> ExportScreen(
                         activeFileOperation,
-                        { makePdf.launch("ObraControl_Relatorio.pdf") },
+                        { layout -> pendingPdfLayout = layout.name; makePdf.launch("ObraControl_Relatorio_${layout.label}.pdf") },
                         exportedPdf?.let { last ->
                             {
                                 try {

@@ -64,7 +64,7 @@ class TimelineCardFlowTest {
             app.activityRule.scenario.recreate()
             assertEquals(snapshot, store.load())
             app.onNodeWithText("Relatório").performClick()
-            app.onNodeWithText("Relatório gerencial completo").assertExists()
+            app.onNodeWithText("Relatório da obra").assertExists()
             app.onNodeWithText("Dias").performClick()
             assertEquals(GanttScale.DAYS, store.load().ganttScale)
             val saved = store.load()
@@ -75,7 +75,7 @@ class TimelineCardFlowTest {
             val folder = File(app.activity.filesDir, "screenshots").apply { mkdirs() }
             GanttScale.entries.forEach { scale ->
                 val report = File(folder, "relatorio-gerencial-${scale.name.lowercase()}.pdf")
-                report.outputStream().use { FullReport.write(it, saved.copy(ganttScale = scale)) }
+                report.outputStream().use { FullReport.write(it, saved.copy(ganttScale = scale), layout = ReportLayout.FULL) }
                 PdfRenderer(ParcelFileDescriptor.open(report, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
                     if (Build.VERSION.SDK_INT >= 35) {
                         val text = (0 until pdf.pageCount).joinToString("\n") { page -> pdf.openPage(page).use { it.textContents.joinToString(" ") { block -> block.text } } }

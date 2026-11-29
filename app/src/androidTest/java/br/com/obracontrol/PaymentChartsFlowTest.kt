@@ -49,7 +49,7 @@ class PaymentChartsFlowTest {
 
             val folder = File(app.activity.filesDir, "screenshots").apply { mkdirs() }
             val report = File(folder, "graficos-pagamentos.pdf")
-            report.outputStream().use { FullReport.write(it, project) }
+            report.outputStream().use { FullReport.write(it, project, layout = ReportLayout.FULL) }
             PdfRenderer(ParcelFileDescriptor.open(report, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
                 assertTrue(pdf.pageCount >= 11)
                 if (Build.VERSION.SDK_INT >= 35) {

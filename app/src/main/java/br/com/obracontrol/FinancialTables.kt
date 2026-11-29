@@ -398,12 +398,14 @@ private fun GridCell(
 @Composable
 internal fun StageTable(project: Project, balance: Balance, today: LocalDate, edit: (String) -> Unit,
     complete: (CostKind, String) -> Unit, reviewPaid: (CostKind, String) -> Unit) {
+    val schedule = remember(project) { ActivitySchedule(project) }
     val columns = listOf(costColumn("Previsto", 94.dp), costColumn("Pago efetivo", 100.dp),
         costColumn("A pagar"), TableColumn("Tipo", 84.dp), TableColumn("Execução", 70.dp, true), TableColumn("Andamento", 130.dp),
         TableColumn("Início previsto", 108.dp), TableColumn("Fim previsto", 108.dp),
         TableColumn("Início real", 108.dp), TableColumn("Fim real", 108.dp), TableColumn("Pagamento", 108.dp), TableColumn("Pago a maior", 105.dp, numeric = true),
         TableColumn("Mat./serv.", 90.dp, numeric = true), TableColumn("Geral", 90.dp, numeric = true))
-    val rows = project.stages.map { stage ->
+    val rows = schedule.orderedStages().map { stage ->
+        val forecast = schedule.stagePeriods[stage.id]
         val paid = balance.paid(CostKind.LABOR, stage.id)
         val pending = stage.budget?.let { (it - paid).coerceAtLeast(0) }
         val credit = stage.budget?.let { (paid - it).coerceAtLeast(0) }
@@ -412,7 +414,8 @@ internal fun StageTable(project: Project, balance: Balance, today: LocalDate, ed
         val due = if (position != null) position.date else stage.dueDate
         FinancialRow(stage.id, stage.name, financialStatus(stage.budget, paid, due.takeUnless { position?.estimatedDate == true }, today),
             listOf(stage.budget.tableMoney(), paid.tableMoney(), pending.tableMoney(), CostCategory.LABOR.label,
-                "${stage.laborProgress}%", stage.status, stage.plannedStart.dateOr(), stage.plannedEnd.dateOr(),
+                "${stage.laborProgress}%", if (stage.hasScheduleConstraints && forecast == null && stage.laborProgress < 100) "Datas a definir" else stage.status,
+                forecast?.start.dateOr(), forecast?.end.dateOr(),
                 stage.actualStart.dateOr(), stage.actualEnd.dateOr(), due.dateOr() + if (position?.estimatedDate == true) " · estim." else "", credit.tableMoney(),
                 evolution.materialsText, evolution.generalText),
             "Editar etapa", { edit(stage.id) }, costs = listOf(stage.budget, paid, pending),

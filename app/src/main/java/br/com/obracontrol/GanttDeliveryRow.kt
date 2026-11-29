@@ -28,7 +28,7 @@ import java.time.LocalDate
 
 @Composable
 internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: LocalDate,
-    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, tagId: String = order.id, open: () -> Unit) {
+    labelWidth: Dp, chartWidth: Dp, scroll: ScrollState, infoScroll: ScrollState, tagId: String = order.id, critical: Boolean = false, open: () -> Unit) {
     val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(if (order.nature == CostNature.MATERIAL) MaterialRowTint else ServiceRowTint), verticalAlignment = Alignment.CenterVertically) {
         GanttItemCells(order.name, listOf(order.forecast.costText(), "${order.receivedPercent}%", order.deliveryExpected.ganttShortDate(),
@@ -38,7 +38,7 @@ internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: L
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
             Canvas(Modifier.size(chartWidth, height).testTag("gantt-delivery-$tagId")
                 .clickable(onClickLabel = "Editar entrega de ${order.name}", onClick = open).semantics {
-                    contentDescription = "${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Recebimento ${order.receivedDate.dateOr()} · ${order.receivedPercent}%"
+                    contentDescription = "${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Recebimento ${order.receivedDate.dateOr()} · ${order.receivedPercent}%" + if (critical) " · Caminho crítico · Folga zero" else ""
                 }) {
                 timeline.gridDates(chartWidth.value).forEach { date ->
                     val x = size.width * timeline.axis.boundary(date)
@@ -58,7 +58,7 @@ internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: L
                     val path = Path().apply { moveTo(x, y - r); lineTo(x + r, y); lineTo(x, y + r); lineTo(x - r, y); close() }
                     if (real) drawPath(path, Green) else {
                         drawPath(path, Color.White)
-                        drawPath(path, MaterialArrival, style = Stroke(2.dp.toPx()))
+                        drawPath(path, if (critical) CriticalRed else MaterialArrival, style = Stroke(2.dp.toPx()))
                     }
                 }
                 expected?.let { diamond(it, false) }

@@ -42,7 +42,7 @@ internal fun Project.mergeFrom(incoming: Project): ProjectImport {
     }
     importedStages.indices.forEach { index ->
         val stage = importedStages[index]
-        importedStages[index] = stage.copy(activities = stage.activities.map { activity ->
+        importedStages[index] = stage.copy(predecessorStageIds = if (stage.id in newStageIds) stage.predecessorStageIds.map { requireNotNull(stageIds[it]) { "Vínculo de etapa inválido no backup." } }.distinct() else stage.predecessorStageIds, activities = stage.activities.map { activity ->
             if (ActivityRef(stage.id, activity.id) !in newActivities) activity else activity.copy(
                 predecessors = activity.predecessors.map { requireNotNull(activityIds[it]) { "Vínculo de atividade inválido no backup." } })
         })

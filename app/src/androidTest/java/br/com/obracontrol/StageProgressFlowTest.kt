@@ -60,7 +60,7 @@ class StageProgressFlowTest {
             backups.write(output, saved)
             assertEquals(saved, backups.read(ByteArrayInputStream(output.toByteArray())))
             val pdf = File(folder(), "gantt-evolucao-2.5.0.pdf")
-            pdf.outputStream().use { FullReport.write(it, saved, today) }
+            pdf.outputStream().use { FullReport.write(it, saved, today, ReportLayout.FULL) }
             PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
                 if (Build.VERSION.SDK_INT >= 35) {
                     val pages = (0 until renderer.pageCount).map { index -> renderer.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
@@ -108,8 +108,13 @@ class StageProgressFlowTest {
         if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isNotEmpty()) {
             app.onNodeWithTag("gantt-table").performScrollTo()
         }
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) {
+            app.onNodeWithTag("gantt-undated-list").performScrollToNode(hasTestTag("gantt-labor-toggle-$id"))
+        }
         app.onNodeWithTag("gantt-execution-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(execution))
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) app.onNodeWithTag("gantt-undated-list").performScrollToNode(hasTestTag("gantt-materials-toggle-$id"))
         app.onNodeWithTag("gantt-materials-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(materials))
+        if (app.onAllNodesWithTag("gantt-table").fetchSemanticsNodes().isEmpty()) app.onNodeWithTag("gantt-undated-list").performScrollToNode(hasTestTag("gantt-general-$id"))
         app.onNodeWithTag("gantt-general-$id", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(stagePercent(general))
     }
     private fun folder() = File(app.activity.filesDir, "screenshots").apply { mkdirs() }

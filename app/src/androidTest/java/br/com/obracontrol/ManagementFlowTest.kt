@@ -68,7 +68,7 @@ class ManagementFlowTest {
 
         val report = File.createTempFile("relatorio-teste", ".pdf", context.cacheDir)
         try {
-            report.outputStream().use { FullReport.write(it, restored, today) }
+            report.outputStream().use { FullReport.write(it, restored, today, ReportLayout.FULL) }
             val fd = ParcelFileDescriptor.open(report, ParcelFileDescriptor.MODE_READ_ONLY)
             PdfRenderer(fd).use { pdf ->
                 assertTrue(pdf.pageCount >= 10)

@@ -2,6 +2,15 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.15.0 — etapas vinculadas, caminho crítico e relatório compacto
+
+- **Etapas anteriores** vincula o início de uma etapa ao término de outra. Usa o término real quando registrado, desloca as atividades preservando seus intervalos e combina etapas anteriores, atividades e entregas na mesma rede. Bloqueia ciclos inclusive entre etapas e atividades. Excluir e importar remapeia apenas os vínculos correspondentes.
+- Etapas, atividades e entregas aparecem em ordem cronológica; datas a definir ficam ao final. A ordenação é de apresentação: IDs, datas próprias, registros e centavos do rateio mantêm sua ordem original.
+- **Caminho crítico** calcula folga total por CPM em dias corridos, pelo passe de ida e de volta da mesma rede. Destaca em vermelho itens e vínculos sem folga, mantém as três barras e permite consultar frentes paralelas e o término calculado. Entregas são marcos de duração zero; trabalhos concluídos não ficam destacados. Dados ausentes ou duração adotada de um dia tornam o resultado parcial. A análise usa datas e precedências, sem nivelamento de equipes ou calendário de dias úteis.
+- O relatório inclui previsões resolvidas, vínculos e caminho crítico. O formato **Compacto**, padrão, aproxima seções, reduz espaçamentos e margens, coloca os gráficos de pagamento lado a lado e mantém as informações nas suas seções de origem. **Completo** continua disponível.
+- O calendário compacto resume por categoria e etapa, ajusta a quantidade de semanas por página e retira linhas sem movimento no bloco. Conserva a sequência semanal com fechamento na sexta-feira. A agenda compacta lista vencimentos pendentes em tabela; pagamentos realizados, comprovantes e observações permanecem na prestação de contas, sem repetir todo o registro no calendário.
+- Vencimentos e parcelas informados continuam com suas datas. A estimativa de saldo de mão de obra sem vencimento acompanha o fim calculado. Backup **formato 16**, lendo versões 1 a 15, com o mesmo pacote e assinatura permanente para atualização.
+
 ## Versão 2.14.0 — mão de obra vinculada à entrega
 
 - A etapa inteira ou cada atividade pode exigir materiais/serviços já cadastrados. Na etapa, **Entregas necessárias** vale para todas as suas atividades; a atividade pode acrescentar suas próprias entregas.

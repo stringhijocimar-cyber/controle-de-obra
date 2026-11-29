@@ -12,6 +12,7 @@ internal enum class DueHorizon(val label: String) {
 
 internal class ManagementReportSummary(val project: Project, val today: LocalDate) {
     private val balance = Balance(project)
+    private val schedule = ActivitySchedule(project)
     val calendar = CostPaymentCalendar(project)
     val groups: List<ManagementCostGroup> = CostCategory.entries.map { category ->
         if (category == CostCategory.LABOR) ManagementCostGroup(category, balance.laborForecast, balance.laborPaid,
@@ -35,7 +36,7 @@ internal class ManagementReportSummary(val project: Project, val today: LocalDat
     fun pending(window: DueHorizon): TableAmountTotal = tableAmountTotal(calendar.pending.filter { horizon(it.date) == window }.map { it.amount })
     val cardPurchases: List<Purchase> = project.cardAndInstallmentPurchases()
     val decisions: List<Pair<String, String>> = (balance.alerts() + project.stages.filter {
-        it.laborProgress < 100 && it.plannedEnd?.let { end -> end < today } == true
+        it.laborProgress < 100 && schedule.stagePeriods[it.id]?.end?.let { end -> end < today } == true
     }.map { it.name to "Etapa atrasada: revisar prazo e plano de execução." } + project.issues.filterNot { it.closed }
         .map { it.title to it.action.textOr("Definir responsável e próxima ação.") }).distinct()
 }

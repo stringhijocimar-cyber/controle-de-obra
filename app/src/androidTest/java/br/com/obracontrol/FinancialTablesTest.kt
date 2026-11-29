@@ -63,13 +63,13 @@ class FinancialTablesTest {
             app.onNodeWithTag("table-total-0").assertTextEquals(20_000L.brl())
             app.onNodeWithTag("table-total-2").assertTextEquals(20_000L.brl())
             app.onNodeWithTag("table-partial-total").assertDoesNotExist()
-            app.onNode(hasText("Pagamentos") and hasClickAction()).performClick()
+            app.onNode(hasText("Pagamentos") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() }
             app.onNodeWithTag("table-total-0").assertTextEquals(6_000L.brl())
             app.onNodeWithTag("table-total-1").assertDoesNotExist()
 
             store.save(Project())
             app.activityRule.scenario.recreate()
-            app.onNode(hasText("Pagamentos") and hasClickAction()).performClick()
+            app.onNode(hasText("Pagamentos") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() }
             app.onNodeWithTag("table-total-0").performScrollTo().assertIsDisplayed().assertTextEquals(0L.brl())
         } finally {
             store.save(previous)
@@ -110,7 +110,7 @@ class FinancialTablesTest {
             assertEquals(30_000L, store.load().stages.single().budget)
             assertEquals(project.payments, store.load().payments)
 
-            app.onNode(hasText("Pagamentos") and hasClickAction()).performClick()
+            app.onNode(hasText("Pagamentos") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() }
             editCost(payment.id)
             app.onNodeWithText("Valor pago (R$)").performScrollTo().performTextReplacement("50,00")
             saveEditedRecord()
@@ -231,7 +231,7 @@ class FinancialTablesTest {
             screenshot("etapas.png")
             wideScreenshot("etapas-planilha.png")
 
-            app.onNode(hasText("Pagamentos") and hasClickAction()).performClick()
+            app.onNode(hasText("Pagamentos") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() }
             app.onNodeWithTag("table-total-0").assertTextEquals(24_000L.brl())
             screenshot("pagamentos.png")
             wideScreenshot("pagamentos-planilha.png")
