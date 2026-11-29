@@ -195,11 +195,12 @@ private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, o
     var materialWeight by rememberSaveable { mutableStateOf(stage.materialWeight.toString()) }
     var notes by rememberSaveable { mutableStateOf(stage.notes) }
     var requiredPurchaseIds by rememberSaveable { mutableStateOf(ArrayList(stage.requiredPurchaseIds)) }
+    var predecessorStageIds by rememberSaveable { mutableStateOf(ArrayList(stage.predecessorStageIds)) }
     fun readFields(): Stage {
         val progress = completion.toIntOrNull() ?: throw IllegalArgumentException("Informe o avanço em número inteiro.")
         val next = stage.copy(name = name.trim(), budget = parseMoney(budget), plannedStart = parseDate(plannedStart),
             plannedEnd = parseDate(plannedEnd), actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd),
-            dueDate = parseDate(dueDate), progress = progress, notes = notes.trim(), requiredPurchaseIds = requiredPurchaseIds.toList(),
+            dueDate = parseDate(dueDate), progress = progress, notes = notes.trim(), requiredPurchaseIds = requiredPurchaseIds.toList(), predecessorStageIds = predecessorStageIds.toList(),
             materialWeight = materialWeight.toIntOrNull() ?: throw IllegalArgumentException("Informe o peso dos materiais em número inteiro."))
         return next.copy(progress = next.laborProgress)
     }
@@ -219,11 +220,12 @@ private fun StageEditor(stage: Stage, project: Project, remove: (() -> Unit)?, o
         TextButton(onClick = { submit { openActivities(readFields()) } }, modifier = Modifier.testTag("stage-open-activities-${stage.id}")) { Text("Salvar e abrir atividades de mão de obra") }
         CalendarField("Início previsto", plannedStart, { plannedStart = it })
         CalendarField("Fim previsto", plannedEnd, { plannedEnd = it })
+        StageDependencyFields(project, stage.id, predecessorStageIds) { predecessorStageIds = ArrayList(it) }
         MaterialRequirementFields(project, requiredPurchaseIds, change = { requiredPurchaseIds = ArrayList(it) })
-        if (requiredPurchaseIds.isNotEmpty()) {
+        if (requiredPurchaseIds.isNotEmpty() || predecessorStageIds.isNotEmpty()) {
             val draft = runCatching { readFields() }.getOrNull()
             val forecast = draft?.let { runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(it, Stage::id))).stagePeriods[it.id] }.getOrNull() }
-            LedgerLine("Previsão com entregas", forecast?.dates() ?: "Datas a definir")
+            LedgerLine("Previsão com vínculos", forecast?.dates() ?: "Datas a definir")
             Detail("A entrega é exigida por todas as atividades desta etapa. Os custos continuam na compra original.")
         }
         CalendarField("Início real", actualStart, { actualStart = it })

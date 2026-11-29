@@ -11,7 +11,7 @@ import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private const val FORMAT_VERSION = 15
+private const val FORMAT_VERSION = 16
 internal const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
 
 internal class ProjectStore(context: Context) {
@@ -82,6 +82,7 @@ internal object ProjectCodec {
             "progress" to stage.progress,
             "materialWeight" to stage.materialWeight,
             "requiredPurchaseIds" to JSONArray(stage.requiredPurchaseIds),
+            "predecessorStageIds" to JSONArray(stage.predecessorStageIds),
             "activities" to array(stage.activities.map { activity -> obj(
                 "id" to activity.id, "name" to activity.name, "costCents" to activity.cost,
                 "progress" to activity.progress, "plannedStart" to activity.plannedStart.dateText(),
@@ -153,7 +154,7 @@ internal object ProjectCodec {
         val version = if (root.has("version")) root.getInt("version") else 1
         val project = when (version) {
             1 -> migrateLegacy(root)
-            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, FORMAT_VERSION -> decodeCurrent(root)
+            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, FORMAT_VERSION -> decodeCurrent(root)
             else -> throw IllegalArgumentException("Versão de backup incompatível.")
         }
         project.validate()
@@ -189,6 +190,7 @@ internal object ProjectCodec {
             progress = stage.getInt("progress"),
             materialWeight = stage.optionalInt("materialWeight") ?: 50,
             requiredPurchaseIds = stage.strings("requiredPurchaseIds"),
+            predecessorStageIds = stage.strings("predecessorStageIds"),
             activities = stage.optionalObjects("activities").map { activity -> LaborActivity(
                 id = activity.getString("id"), name = activity.string("name"), cost = activity.cents("costCents"),
                 progress = activity.optionalInt("progress") ?: 0,

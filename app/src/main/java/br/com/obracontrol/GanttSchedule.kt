@@ -21,14 +21,14 @@ internal data class GanttRow(
     val materialDates get() = deliveries.flatMap { listOfNotNull(it.expected, it.received) }
     val materialPeriod get() = materialDates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     val executionPeriod: GanttPeriod? get() {
-        if (!stage.hasRequiredDeliveries) return totalPeriod
+        if (!stage.hasScheduleConstraints) return totalPeriod
         val forecasts = if (stage.activities.isEmpty()) listOfNotNull(planned) else stage.activities.mapNotNull { activityPeriods?.get(it.id) }
         val dates = forecasts.flatMap { listOf(it.start, it.end) } + listOfNotNull(actual?.start, actual?.end) +
             stage.activities.flatMap { listOfNotNull(it.actualStart, it.actualEnd) }
         return dates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     }
     val totalPeriod: GanttPeriod? get() {
-        val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd.takeIf { !stage.hasRequiredDeliveries }) + materialDates +
+        val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd.takeIf { !stage.hasScheduleConstraints }) + materialDates +
             stage.activities.flatMap { activity ->
                 val period = if (activityPeriods?.containsKey(activity.id) == true) activityPeriods[activity.id] else activity.planned(stage)
                 listOfNotNull(period?.start, period?.end, activity.actualStart, activity.actualEnd) }
@@ -53,7 +53,7 @@ internal data class GanttDelivery(val id: String, val name: String, val expected
 
 internal fun Project.ganttRows(asOf: LocalDate, spend: LaborSpendCalendar): List<GanttRow> = run {
     val schedule = ActivitySchedule(this)
-    stages.map { stage ->
+    schedule.orderedStages().map { stage ->
     stage.ganttRow(asOf, spend.byStage[stage.id].orEmpty()).copy(planned = schedule.stagePeriods[stage.id], deliveries = ganttPurchases(stage).map { GanttDelivery(it.id, it.name, it.deliveryExpected, it.receivedDate, it.receivedPercent, it.nature) },
         activityPeriods = stage.activities.associate { it.id to schedule.period(stage.id, it.id) })
     }

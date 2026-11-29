@@ -122,6 +122,7 @@ internal data class Stage(
     val materialWeight: Int = 50,
     val activities: List<LaborActivity> = emptyList(),
     val requiredPurchaseIds: List<String> = emptyList(),
+    val predecessorStageIds: List<String> = emptyList(),
 ) {
     val status get() = when {
         laborProgress == 100 -> "Concluída"

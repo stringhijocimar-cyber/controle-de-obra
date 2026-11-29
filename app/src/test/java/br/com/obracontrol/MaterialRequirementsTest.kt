@@ -115,7 +115,7 @@ class MaterialRequirementsTest {
     @Test fun backup15RoundTripsWhileBackup14HasNoImplicitRequiredDelivery() {
         val p = work(stage(activity().copy(requiredPurchaseIds = listOf("p"))).copy(requiredPurchaseIds = listOf("p")))
         val encoded = ProjectCodec.encode(p)
-        assertEquals(15, JSONObject(encoded).getInt("version")); assertEquals(p, ProjectCodec.decode(encoded))
+        assertEquals(16, JSONObject(encoded).getInt("version")); assertEquals(p, ProjectCodec.decode(encoded))
         val old = JSONObject(encoded).put("version", 14)
         val s = old.getJSONArray("stages").getJSONObject(0); s.remove("requiredPurchaseIds")
         s.getJSONArray("activities").getJSONObject(0).remove("requiredPurchaseIds")

@@ -719,7 +719,7 @@ internal object FullReport {
                     val paid = total.paid(CostKind.LABOR, stage.id)
                     val next = project.nextPendingPosition(CostKind.LABOR, stage.id)
                     listOf(listOf(stage.name, stage.notes, if (stage.requiredPurchaseIds.isEmpty()) "" else project.materialAvailability(stage).let { it.purchases.joinToString("; ") { order -> "Entrega: ${order.name}" } + "\n" + it.text }).filter(String::isNotBlank).joinToString("\n"),
-                        (if (stage.hasRequiredDeliveries) deliverySchedule.stagePeriods[stage.id]?.dates() ?: UNDEFINED else "${stage.plannedStart.dateOr()} a ${stage.plannedEnd.dateOr()}"), "${stage.actualStart.dateOr()} a ${stage.actualEnd.dateOr()}",
+                        (if (stage.hasScheduleConstraints) deliverySchedule.stagePeriods[stage.id]?.dates() ?: UNDEFINED else "${stage.plannedStart.dateOr()} a ${stage.plannedEnd.dateOr()}"), "${stage.actualStart.dateOr()} a ${stage.actualEnd.dateOr()}",
                         "${stage.laborProgress}%\n${stage.status}", stage.budget.costText(), paid.brl(),
                         "${stage.budget?.let { (it - paid).coerceAtLeast(0) }.costText()}\n${(next?.date ?: stage.dueDate).dateOr("Sem data")}" +
                             if (next?.estimatedDate == true) "\nEstimativa pelo fim previsto" else "",
