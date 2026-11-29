@@ -93,7 +93,7 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
         predecessors = predecessorKeys.map { key -> requireNotNull(schedule.nodes.keys.firstOrNull { it.key == key }) { "A atividade anterior não existe mais." } })
     fun persist() { save(project.recordLaborActivity(stageId, read())) }
     Form(remove = if (existing == null) null else ({ save(project.removeLaborActivity(stageId, id)); back() }),
-        deletePrompt = "Excluir esta atividade? O saldo rateado será redistribuído entre as demais atividades sem valor próprio.",
+        deletePrompt = "Excluir esta atividade? Seus vínculos serão removidos das sucessoras e o saldo rateado será redistribuído entre as demais atividades sem valor próprio.",
         save = { persist(); back() }) {
         Heading(stage.name, "Atividade de mão de obra")
         Field("Nome da atividade", name, { name = it })

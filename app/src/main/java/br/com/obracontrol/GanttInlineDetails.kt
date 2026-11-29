@@ -30,7 +30,7 @@ internal fun GanttInlineHeading(title: String, value: String, color: Color, tag:
 internal fun GanttInlineColumns(width: Dp, scroll: ScrollState, color: Color, labor: Boolean, scale: Float) {
     Row(Modifier.fillMaxWidth().height(24.dp * scale).background(if (labor) LaborRowTint else Mist)) {
         GanttItemCells(if (labor) "Atividade" else "Material/serv.",
-            listOf("Valor", "Avanço", if (labor) "Início" else "Previsão", if (labor) "Término" else "Recebido", if (labor) "Anterior T→I" else "Pagamento"),
+            listOf("Valor", "%", if (labor) "Início" else "Previsão", if (labor) "Término" else "Recebido", if (labor) "Anterior T→I" else "Pagamento"),
             width, scroll, color, header = true)
     }
 }

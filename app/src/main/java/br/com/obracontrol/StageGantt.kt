@@ -266,7 +266,7 @@ private fun StageGanttChart(
                                 item(key = "labor-header-${stage.id}") {
                                     GanttInlineHeading("Mão de obra · ${allocation.rows.size}", stage.budget.costText(), LaborRowTint,
                                         "gantt-labor-list-${stage.id}") { navigate("mao-obra/${stage.id}") }
-                                    GanttInlineColumns(labelWidth, laborInfoScroll, Green, true, fontScale)
+                                    if (allocation.rows.isNotEmpty()) GanttInlineColumns(labelWidth, laborInfoScroll, Green, true, fontScale)
                                 }
                                 items(allocation.rows, key = { ActivityRef(stage.id, it.activity.id).rowKey }) { activity ->
                                     GanttLaborRow(stage, activity, timeline, today, labelWidth, chartWidth, scroll, laborInfoScroll,
@@ -280,7 +280,7 @@ private fun StageGanttChart(
                                 item(key = "materials-header-${stage.id}") {
                                     GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
                                         "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
-                                    GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
+                                    if (orders.isNotEmpty()) GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
                                 }
                                 items(orders, key = { "delivery-${it.id}" }) { order ->
                                     GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll) { navigate("entrega/${order.id}") }

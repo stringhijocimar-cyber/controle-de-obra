@@ -32,7 +32,7 @@ internal fun GanttDeliveryRow(order: Purchase, timeline: GanttTimeline, today: L
     val height = 40.dp * maxOf(1f, LocalDensity.current.fontScale)
     Row(Modifier.fillMaxWidth().height(height).background(if (order.nature == CostNature.MATERIAL) MaterialRowTint else ServiceRowTint), verticalAlignment = Alignment.CenterVertically) {
         GanttItemCells(order.name, listOf(order.forecast.costText(), "${order.receivedPercent}%", order.deliveryExpected.ganttShortDate(),
-            order.receivedDate.ganttShortDate(), "Pagamento: ${order.dueDate.dateOr()}"), labelWidth, infoScroll,
+            order.receivedDate.ganttShortDate(), order.dueDate.ganttShortDate()), labelWidth, infoScroll,
             if (order.nature == CostNature.MATERIAL) MaterialArrival else Blue, tag = "gantt-delivery-name-${order.id}",
             description = "${order.nature.label} ${order.name} · Previsão ${order.deliveryExpected.dateOr()} · Real ${order.receivedDate.dateOr()}", open = open)
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
