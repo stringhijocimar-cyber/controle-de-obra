@@ -118,16 +118,19 @@ internal fun LaborActivitiesBatchEditor(project: Project, stageId: String, save:
     val stage = project.stages.firstOrNull { it.id == stageId }
     if (stage == null) { ObraList { item { Detail("Etapa não encontrada.") } }; return }
     var names by rememberSaveable { mutableStateOf("") }
+    var initialProgress by rememberSaveable { mutableStateOf(stage.laborProgress.toString()) }
     val ids = rememberSaveable { ArrayList((0 until 50).map { newId() }) }
     Form(save = {
         val lines = names.lines().map(String::trim).filter(String::isNotBlank)
         require(lines.size in 1..50) { "Informe de 1 a 50 atividades, uma por linha." }
-        save(project.recordLaborActivities(stageId, lines.mapIndexed { index, name -> LaborActivity(id = ids[index], name = name, progress = stage.laborProgress) }))
+        val progress = initialProgress.toIntOrNull() ?: throw IllegalArgumentException("Informe o avanço inicial de 0 a 100%.")
+        save(project.recordLaborActivities(stageId, lines.mapIndexed { index, name -> LaborActivity(id = ids[index], name = name, progress = progress) }))
         back()
     }) {
         Heading(stage.name, "Adicionar atividades com rateio automático")
         LedgerLine("Valor da etapa", stage.budget.costText())
         Field("Atividades (uma por linha)", names, { names = it }, multiline = true)
+        Field("Avanço inicial (%)", initialProgress, { initialProgress = it }, KeyboardType.Number)
         Detail("As atividades entram sem valor próprio. O saldo da etapa é dividido igualmente entre todas as atividades sem valor, incluindo as já cadastradas. Depois você pode editar valores, avanço e datas.")
     }
 }

@@ -21,7 +21,7 @@ internal data class GanttRow(
     val materialPeriod get() = materialDates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     val totalPeriod: GanttPeriod? get() {
         val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd) + materialDates +
-            stage.activities.flatMap { listOfNotNull(it.plannedStart, it.plannedEnd, it.actualStart, it.actualEnd) }
+            stage.activities.flatMap { listOfNotNull(it.planned(stage)?.start, it.planned(stage)?.end, it.actualStart, it.actualEnd) }
         return dates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     }
     fun elapsedDays(asOf: LocalDate): Long = totalPeriod?.let {

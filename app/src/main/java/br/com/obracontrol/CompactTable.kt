@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +29,8 @@ internal fun CompactTableHeader(name: String, columns: List<CompactColumn>, scro
         Text(name, Modifier.width(leadingWidth).padding(horizontal = 8.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.weight(1f).horizontalScroll(scroll)) {
             columns.forEach { column -> Text(column.name, Modifier.width(column.width).padding(horizontal = 6.dp),
-                color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold) }
+                color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = if (column.numeric) TextAlign.End else TextAlign.Start) }
         }
     }
 }
@@ -46,6 +48,7 @@ internal fun CompactTableRow(tag: String, name: String, subtitle: String, column
                 columns.zip(values).forEachIndexed { index, (column, value) ->
                     Text(value, Modifier.width(column.width).padding(horizontal = 6.dp).testTag("$tag-value-$index"),
                         fontSize = 12.sp, lineHeight = 15.sp, color = if (column.numeric) Navy else Muted,
+                        textAlign = if (column.numeric) TextAlign.End else TextAlign.Start,
                         fontWeight = if (column.numeric) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }

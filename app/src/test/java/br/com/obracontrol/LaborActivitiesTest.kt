@@ -88,6 +88,9 @@ class LaborActivitiesTest {
         val rows = added.ganttRows(day, LaborSpendCalendar(added, Balance(added)))
         assertTrue(GanttAxis.from(rows)!!.end >= day.plusDays(40))
         assertEquals(CostPaymentCalendar(project).entries, CostPaymentCalendar(added).entries)
+        val partialDates = added.stages.single().copy(plannedEnd = null, activities = tasks)
+        val partialProject = project.copy(stages = listOf(partialDates))
+        assertNotNull(GanttAxis.from(partialProject.ganttRows(day, LaborSpendCalendar(partialProject, Balance(partialProject)))))
     }
 
     @Test fun versionTwelveLoadsWithoutTasksAndMergingNewTasksPreservesLocalEditsAndIds() {

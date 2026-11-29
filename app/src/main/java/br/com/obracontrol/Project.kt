@@ -143,7 +143,10 @@ internal data class Stage(
         require(actualStart == null || actualEnd == null || actualEnd >= actualStart) {
             "O fim real deve ser igual ou posterior ao início real."
         }
-        require(actualEnd == null || laborProgress == 100) { "Para informar o fim real, registre avanço de 100% em todas as atividades." }
+        require(actualEnd == null || laborProgress == 100) {
+            if (activities.isEmpty()) "Para informar o fim real, registre avanço de 100%."
+            else "Para informar o fim real, registre avanço de 100% em todas as atividades."
+        }
     }
 }
 
