@@ -110,7 +110,7 @@ internal fun StageGantt(
                 }
                 if (!fullScreen) TextButton(onClick = { fullScreen = true }, modifier = Modifier.testTag("gantt-full-screen")) { Text("Tela cheia") }
             }
-            if (!fullScreen) Text("Preto: total · Verde: mão de obra · Roxo: materiais/serviços. Sólido: concluído; suave: restante.",
+            if (!fullScreen) Text("Preto: total · Roxo: materiais/serviços · Verde: mão de obra. Sólido: concluído; suave: restante.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
             if (!fullScreen && project.unlinkedMaterials > 0) Text("${project.unlinkedMaterials} material(is)/serviço(s) sem etapa vinculada.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Amber)
@@ -271,6 +271,19 @@ private fun StageGanttChart(
                                 }
                             }
                             lane(GanttPart.TOTAL)
+                            lane(GanttPart.INPUTS)
+                            if (stage.id in expandedStages) {
+                                val orders = project.ganttPurchases(stage).sortedWith(compareBy(nullsLast()) { it.availabilityDate })
+                                item(key = "materials-header-${stage.id}") {
+                                    GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
+                                        "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
+                                    if (orders.isNotEmpty()) GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
+                                }
+                                items(orders, key = { deliveryRowKey(stage.id, it.id) }) { order ->
+                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll,
+                                        if (order.stageId == stage.id) order.id else "${stage.id}-${order.id}", highlightCritical && order.id in criticalPath.criticalMaterials) { navigate("entrega/${order.id}") }
+                                }
+                            }
                             lane(GanttPart.LABOR)
                             if (stage.id in expandedLaborStages) {
                                 val allocation = stage.laborAllocation()
@@ -284,19 +297,6 @@ private fun StageGanttChart(
                                     GanttLaborRow(stage, activity, timeline, today, labelWidth, chartWidth, scroll, laborInfoScroll,
                                         schedule.period(stage.id, activity.activity.id), schedule.dependencyText(stage, activity.activity), highlightCritical && ActivityRef(stage.id, activity.activity.id) in criticalPath.criticalActivities) {
                                         navigate("atividade/${stage.id}/${activity.activity.id}") }
-                                }
-                            }
-                            lane(GanttPart.INPUTS)
-                            if (stage.id in expandedStages) {
-                                val orders = project.ganttPurchases(stage).sortedWith(compareBy(nullsLast()) { it.availabilityDate })
-                                item(key = "materials-header-${stage.id}") {
-                                    GanttInlineHeading("Materiais/serviços · ${orders.size}", "◇ Previsto · ◆ Real", Mist,
-                                        "gantt-material-list-${stage.id}") { navigate("materiais-etapa/${stage.id}") }
-                                    if (orders.isNotEmpty()) GanttInlineColumns(labelWidth, materialInfoScroll, MaterialArrival, false, fontScale)
-                                }
-                                items(orders, key = { deliveryRowKey(stage.id, it.id) }) { order ->
-                                    GanttDeliveryRow(order, timeline, today, labelWidth, chartWidth, scroll, materialInfoScroll,
-                                        if (order.stageId == stage.id) order.id else "${stage.id}-${order.id}", highlightCritical && order.id in criticalPath.criticalMaterials) { navigate("entrega/${order.id}") }
                                 }
                             }
                             item(key = "end-${stage.id}") { HorizontalDivider(color = Line) }
@@ -317,8 +317,8 @@ private fun StageProgressReadout(id: String, progress: StageProgress, bars: Bool
     laborAction: (() -> Unit)? = null, laborExpanded: Boolean = false, afterPart: @Composable (String) -> Unit = {}) {
     val items = listOf(
         Triple("Total", progress.general, Color.Black) to "general",
-        Triple("Mão de obra", progress.execution.toDouble(), Green) to "execution",
-        Triple("Mat./serv.", progress.materials, MaterialArrival) to "materials")
+        Triple("Mat./serv.", progress.materials, MaterialArrival) to "materials",
+        Triple("Mão de obra", progress.execution.toDouble(), Green) to "execution")
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items.forEach { (item, key) ->
             val action = when (key) { "materials" -> materialAction; "execution" -> laborAction; else -> null }

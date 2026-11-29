@@ -107,7 +107,7 @@ class MaterialRequirementsTest {
         assertEquals(120_000L, Balance(p).materialForecast)
         assertEquals(1, p.stageProgress(s).materialCount)
         val rows = p.ganttRows(day, LaborSpendCalendar(p, Balance(p)))
-        assertEquals(day.plusDays(5), rows.first().progressBars(p.stageProgress(s))[1].period?.start)
+        assertEquals(day.plusDays(5), rows.first().progressBars(p.stageProgress(s)).single { it.part == GanttPart.LABOR }.period?.start)
         assertEquals(day.plusDays(7), WorkAgenda(p, Balance(p), day).entries.first { it.kind == AgendaKind.STAGE && it.targetId == "s" }.date)
         assertNotEquals(deliveryRowKey("s", "p"), deliveryRowKey("t", "p"))
     }
