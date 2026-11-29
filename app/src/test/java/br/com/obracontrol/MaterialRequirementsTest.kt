@@ -41,7 +41,7 @@ class MaterialRequirementsTest {
     @Test fun editingTheOriginalReceiptMovesTheForecastAndItsSuccessorsWithoutChangingActualsOrMoney() {
         val a = activity().copy(requiredPurchaseIds = listOf("p"), actualStart = day.minusDays(1))
         val b = activity("b").copy(predecessors = listOf(ActivityRef("s", "a")))
-        val p = work(stage(a, b)).copy(payments = listOf(Payment(id = "pay", targetId = "s", amount = 30_000, date = day)),
+        val p = work(stage(a, b).copy(dueDate = day.plusDays(30))).copy(payments = listOf(Payment(id = "pay", targetId = "s", amount = 30_000, date = day)),
             scheduledPayments = listOf(ScheduledPayment(id = "parcel", kind = CostKind.MATERIAL, targetId = "p", amount = 120_000, date = day.plusDays(12))))
         val updated = p.applyPurchaseDelivery(PurchaseDeliveryChange("p", day.plusDays(5), day.plusDays(10), 100))
         val schedule = ActivitySchedule(updated)
@@ -76,6 +76,25 @@ class MaterialRequirementsTest {
         assertTrue(early.materialAvailability(s).confirmed)
         val beforeBaseline = early.copy(purchases = listOf(order.copy(receivedDate = day.minusDays(2))))
         assertEquals(day, ActivitySchedule(beforeBaseline).period("s", "a")?.start)
+    }
+
+    @Test fun onlyTheUnspecifiedLaborPaymentEstimateFollowsTheResolvedFinish() {
+        val s = stage(activity()).copy(requiredPurchaseIds = listOf("p"))
+        val p = work(s)
+        val estimate = p.costPaymentPositions(CostKind.LABOR, "s").single()
+        assertTrue(estimate.estimatedDate); assertEquals(day.plusDays(7), estimate.date)
+        val delayed = p.applyPurchaseDelivery(PurchaseDeliveryChange("p", day.plusDays(10), null, 20))
+        assertEquals(day.plusDays(12), delayed.costPaymentPositions(CostKind.LABOR, "s").single().date)
+        val explicit = delayed.copy(stages = listOf(s.copy(dueDate = day.plusDays(1))))
+        assertEquals(day.plusDays(1), explicit.costPaymentPositions(CostKind.LABOR, "s").single().date)
+        assertFalse(explicit.costPaymentPositions(CostKind.LABOR, "s").single().estimatedDate)
+        val parcel = ScheduledPayment(kind = CostKind.LABOR, targetId = "s", amount = 90_000, date = day.plusDays(2))
+        val planned = delayed.copy(scheduledPayments = listOf(parcel))
+        assertEquals(day.plusDays(2), planned.costPaymentPositions(CostKind.LABOR, "s").single().date)
+        val unknown = delayed.applyPurchaseDelivery(PurchaseDeliveryChange("p", null, null, 20))
+        assertNull(unknown.costPaymentPositions(CostKind.LABOR, "s").single().date)
+        assertEquals(p.stages.single().plannedEnd, delayed.stages.single().plannedEnd)
+        assertEquals(Balance(p).total, Balance(delayed).total)
     }
 
     @Test fun referencesAcrossStagesShareOnePurchaseAndTheLaborBarUsesItsResolvedDates() {

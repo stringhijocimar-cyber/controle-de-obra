@@ -28,7 +28,7 @@ class MaterialRequirementsFlowTest {
         val b = LaborActivity(id = "b", name = "Instalar bancada", plannedStart = today.plusDays(3), plannedEnd = today.plusDays(4),
             requiredPurchaseIds = if (linked) listOf("q") else emptyList())
         return Project(name = "Entregas e mão de obra · dados fictícios", stages = listOf(Stage(id = "s", name = "Bancada gourmet",
-            budget = 180_000, plannedStart = today, plannedEnd = today.plusDays(4), activities = listOf(a, b),
+            budget = 180_000, plannedStart = today, plannedEnd = today.plusDays(4), dueDate = today.plusDays(15), activities = listOf(a, b),
             requiredPurchaseIds = if (linked) listOf("p") else emptyList())),
             purchases = listOf(Purchase(id = "p", name = "Estrutura metálica", stageId = "s", total = 80_000, deliveryExpected = today.plusDays(3), receivedProgress = 40),
                 Purchase(id = "q", name = "Pedra sob medida", nature = CostNature.SERVICE, total = 120_000, deliveryExpected = today.plusDays(6))),
@@ -100,7 +100,9 @@ class MaterialRequirementsFlowTest {
                 val texts = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
                 val all = texts.joinToString(" ")
                 assertTrue(all.contains("Entrega: Estrutura metálica")); assertTrue(all.contains("Entrega: Pedra sob medida"))
-                assertTrue(all.contains(GanttPeriod(today.plusDays(6), today.plusDays(7)).dates()))
+                // A table cell can wrap its period onto two lines in the PDF.
+                val period = GanttPeriod(today.plusDays(6), today.plusDays(7)).dates()
+                assertTrue("Resolved activity period missing: $period", all.filterNot(Char::isWhitespace).contains(period.filterNot(Char::isWhitespace)))
                 assertTrue(all.contains(today.plusDays(10).dateText()))
             }
         }
