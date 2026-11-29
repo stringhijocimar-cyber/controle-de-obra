@@ -128,7 +128,7 @@ class FullScreenTimelineFlowTest {
         val project = example()
         val before = ProjectCodec.encode(project)
         val file = File(folder(), "Relatorio-Gerencial-2.7.0-Exemplo.pdf")
-        file.outputStream().use { FullReport.write(it, project, today) }
+        file.outputStream().use { FullReport.write(it, project, today, ReportLayout.FULL) }
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             if (Build.VERSION.SDK_INT >= 35) {
                 val pages = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }

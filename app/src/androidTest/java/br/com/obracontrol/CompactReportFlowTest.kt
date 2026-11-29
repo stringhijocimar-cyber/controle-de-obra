@@ -42,6 +42,7 @@ class CompactReportFlowTest {
             val text = compact.joinToString(" ").replace(Regex("\\s+"), " ")
             stages.forEach { assertTrue(it.name, text.contains(it.name)); assertTrue(it.activities.single().name, text.contains(it.activities.single().name)) }
             purchases.forEach { assertTrue(it.name, text.contains(it.name)); assertTrue(it.lines.single().name, text.contains(it.lines.single().name)) }
+            plans.forEach { assertTrue(it.date.dateText(), text.contains(it.date.dateText())); assertTrue(it.amount.brl(), text.contains(it.amount.brl())) }
             payments.forEach { assertTrue(it.receipt, text.contains(it.receipt)); assertTrue(it.notes, text.contains(it.notes)) }
             listOf("CAMINHO CRÍTICO", "CALENDÁRIO DE DESEMBOLSOS", "PRESTAÇÃO DE CONTAS", "QUEM PAGOU", "COMO FOI PAGO", "INICIO-OBSERVACAO", "FIM-OBSERVACAO", "DIARIO-REFERENCIA")
                 .forEach { assertTrue(it, text.contains(it)) }

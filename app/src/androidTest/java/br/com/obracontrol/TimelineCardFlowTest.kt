@@ -64,7 +64,7 @@ class TimelineCardFlowTest {
             app.activityRule.scenario.recreate()
             assertEquals(snapshot, store.load())
             app.onNodeWithText("Relatório").performClick()
-            app.onNodeWithText("Relatório gerencial completo").assertExists()
+            app.onNodeWithText("Relatório da obra").assertExists()
             app.onNodeWithText("Dias").performClick()
             assertEquals(GanttScale.DAYS, store.load().ganttScale)
             val saved = store.load()

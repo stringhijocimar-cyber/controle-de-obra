@@ -36,7 +36,7 @@ internal class WorkAgenda(project: Project, balance: Balance, val today: LocalDa
     val entries: List<AgendaEntry> = buildList {
         val schedule = ActivitySchedule(project)
         project.stages.filter { it.laborProgress < 100 }.forEach { stage ->
-            add(AgendaEntry(stage.id, AgendaKind.STAGE, stage.name, if (!stage.hasScheduleConstraints) stage.plannedEnd else schedule.stagePeriods[stage.id]?.end,
+            add(AgendaEntry(stage.id, AgendaKind.STAGE, stage.name, schedule.stagePeriods[stage.id]?.end,
                 detail = "${stage.status} · ${stage.laborProgress}% concluído"))
         }
         project.purchases.filter { it.deliveryExpected != null && it.receivedPercent < 100 }.forEach { order ->

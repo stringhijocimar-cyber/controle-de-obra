@@ -151,7 +151,7 @@ private fun StageGanttChart(
     val rows = remember(project, spend, today) { project.ganttRows(today, spend) }
     val axis = remember(rows) { GanttAxis.from(rows) }
     if (axis == null) {
-        ObraList {
+        ObraList(Modifier.testTag("gantt-undated-list")) {
             item {
                 SheetCard {
                     TextButton(onClick = openCritical, modifier = Modifier.height(28.dp).testTag("gantt-critical-path")) { Text("Caminho crítico") }
@@ -180,8 +180,10 @@ private fun StageGanttChart(
                     }
                     })
                     LedgerLine("Mão de obra", row.stage.budget.costText())
-                    TextButton(onClick = { inspect(row.stage.id) }) { Text("Detalhes da etapa") }
-                    TextButton(onClick = { edit(row.stage.id) }) { Text("Editar etapa") }
+                    Row {
+                        TextButton(onClick = { inspect(row.stage.id) }, modifier = Modifier.height(32.dp)) { Text("Detalhes da etapa") }
+                        TextButton(onClick = { edit(row.stage.id) }, modifier = Modifier.height(32.dp)) { Text("Editar etapa") }
+                    }
                 }
             }
         }

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
 private data class MaterialGanttEdge(val source: String, val target: String, val order: Purchase,
-    val start: LocalDate, val targetName: String)
+    val start: LocalDate, val targetName: String, val stageId: String)
 
 @Composable
 internal fun GanttDependencyOverlay(schedule: ActivitySchedule, axis: GanttAxis, listState: LazyListState,
@@ -40,7 +40,7 @@ internal fun GanttDependencyOverlay(schedule: ActivitySchedule, axis: GanttAxis,
                 if (order.availabilityDate == null) return
                 val source = (listOf(stage.id) + schedule.project.stages.map { it.id }).distinct()
                     .map { deliveryRowKey(it, id) }.firstOrNull { it in visible } ?: return
-                add(MaterialGanttEdge(source, target, order, start, name))
+                add(MaterialGanttEdge(source, target, order, start, name, stage.id))
             }
             stage.requiredPurchaseIds.forEach { link(it, "stage/${stage.id}/execution", schedule.stagePeriods[stage.id]?.start, stage.name) }
             stage.activities.forEach { activity ->
@@ -88,8 +88,10 @@ internal fun GanttDependencyOverlay(schedule: ActivitySchedule, axis: GanttAxis,
             val previous = visible.getValue(edge.source); val next = visible.getValue(edge.target)
             val x1 = chartWidth.toPx() * axis.dayCenter(edge.order.availabilityDate!!) - scroll.value + 7.dp.toPx()
             val x2 = chartWidth.toPx() * axis.boundary(edge.start) - scroll.value
+            val binding = if (edge.target.startsWith("activity/")) critical?.binding(materialScheduleKey(edge.order.id), edge.target) == true
+                else critical?.deliveryCriticalForStage(edge.order.id, edge.stageId) == true
             arrow(x1, previous.offset + previous.size / 2f, x2, next.offset + next.size / 2f,
-                if (edge.order.id in critical?.criticalMaterials.orEmpty()) CriticalRed else if (edge.order.receivedDate != null) Green else MaterialArrival,
+                if (binding) CriticalRed else if (edge.order.receivedDate != null) Green else MaterialArrival,
                 edge.order.receivedDate == null)
         }
     }

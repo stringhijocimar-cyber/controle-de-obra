@@ -40,6 +40,8 @@ class StageDependenciesTest {
         val a = stage("a", 0, 1).copy(activities = listOf(task("later", 5, 7)))
         val b = stage("b", 0, 2, listOf("a")).copy(budget = 100_000)
         val p = Project(stages = listOf(a, b)); p.validate()
+        assertEquals(day.plusDays(7), p.costTarget(CostKind.LABOR, "a")?.due)
+        assertEquals(day.plusDays(7), WorkAgenda(p, Balance(p), day).entries.first { it.targetId == "a" && it.kind == AgendaKind.STAGE }.date)
         assertEquals(day.plusDays(8), ActivitySchedule(p).stagePeriods["b"]?.start)
         assertEquals(day.plusDays(10), p.costTarget(CostKind.LABOR, "b")?.due)
         assertEquals(day.plusDays(10), WorkAgenda(p, Balance(p), day).entries.first { it.targetId == "b" && it.kind == AgendaKind.STAGE }.date)

@@ -136,9 +136,9 @@ internal fun ObraNavigation(active: Section, onSelect: (Section) -> Unit) {
 }
 
 @Composable
-internal fun ObraList(content: LazyListScope.() -> Unit) {
+internal fun ObraList(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
     LazyColumn(
-        Modifier.fillMaxSize(),
+        modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,

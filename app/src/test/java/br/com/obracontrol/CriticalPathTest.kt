@@ -58,4 +58,15 @@ class CriticalPathTest {
         val p = path(listOf(a, stage("b", 2, listOf("a"))))
         assertEquals(setOf("b"), p.criticalStages); assertEquals(day.plusDays(3), p.finish)
     }
+
+    @Test fun aCriticalDeliveryDoesNotMakeEveryDependentActivityOrLinkCritical() {
+        val long = LaborActivity(id = "long", name = "Montagem", plannedStart = day, plannedEnd = day.plusDays(3), requiredPurchaseIds = listOf("p"))
+        val short = LaborActivity(id = "short", name = "Conferência", plannedStart = day, plannedEnd = day, requiredPurchaseIds = listOf("p"))
+        val p = path(listOf(Stage(id = "s", name = "Etapa", activities = listOf(short, long))),
+            listOf(Purchase(id = "p", name = "Entrega", deliveryExpected = day.plusDays(4))))
+        assertTrue("p" in p.criticalMaterials)
+        assertTrue(p.binding(materialScheduleKey("p"), ActivityRef("s", "long").rowKey))
+        assertFalse(p.binding(materialScheduleKey("p"), ActivityRef("s", "short").rowKey))
+        assertTrue(p.deliveryCriticalForStage("p", "s"))
+    }
 }

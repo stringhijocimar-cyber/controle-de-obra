@@ -585,6 +585,7 @@ internal object FullReport {
         }
 
         fun purchaseInstallments() {
+            if (compact) return // The compact calendar prints every parcel and its applied/remaining amounts once.
             val orders = project.purchases.filter { order -> project.scheduledPayments.any { it.kind == CostKind.MATERIAL && it.targetId == order.id } }
             if (orders.isEmpty()) return
             val positions = orders.flatMap { order -> project.costPaymentPositions(CostKind.MATERIAL, order.id).filter { it.schedule != null } }
@@ -606,11 +607,13 @@ internal object FullReport {
         fun management() {
             val summary = ManagementReportSummary(project, today)
             section("RESUMO GERENCIAL  |  CUSTOS E DECISÕES", "Posição financeira e vencimentos calculados em ${today.dateText()} · Registros completos nas seções seguintes")
+            if (!compact) {
             tiles(
                 Tile("CUSTO PREVISTO CONHECIDO", summary.forecast.brl(), "${summary.undefined} custo(s) com valor final a definir"),
                 Tile("PAGO EFETIVO", summary.paid.brl(), "Somente pagamentos registrados", green),
                 Tile("SALDO LÍQUIDO CONHECIDO", (summary.forecast - summary.paid).brl(), "Previsão menos pagamentos", blue),
             )
+            }
             table(listOf("TIPO DE CUSTO", "PREVISÃO CONHECIDA", "PAGO EFETIVO", "SALDO LÍQUIDO", "VALORES A DEFINIR"),
                 listOf(186f, 161f, 146f, 146f, 135f), summary.groups.map {
                     listOf(it.category.label, it.forecast.brl(), it.paid.brl(), it.balance.brl(), it.undefined.toString())
@@ -624,6 +627,7 @@ internal object FullReport {
                 }, "", totals = mapOf(1 to sumText(CostPaymentCalendar(project).pending.map { it.amount }),
                     2 to CostPaymentCalendar(project).pending.count { it.amount == null }.toString()))
             paragraph("O saldo líquido pode incluir pagamentos a maior. A programação considera o saldo pendente de cada custo, com os pagamentos já abatidos. A mão de obra da programação segue as etapas; divergências com o contrato geral aparecem em Pendências.")
+            if (!compact) {
             ensure(if (compact) 75f else 145f)
             tableTitle("CARTÃO E PARCELAMENTOS")
             table(listOf("COMPRA / SERVIÇO", "MÉTODO / CONDIÇÃO", "TOTAL", "PAGO EFETIVO", "A PAGAR"),
@@ -636,6 +640,7 @@ internal object FullReport {
                     3 to summary.cardPurchases.sumOf { total.paid(CostKind.MATERIAL, it.id) }.brl(),
                     4 to sumText(summary.cardPurchases.map { InstallmentBalance(it, total.paid(CostKind.MATERIAL, it.id)).remaining })))
             paragraph("A condição do cartão descreve a divisão comercial do total. As parcelas futuras só reduzem o saldo quando o pagamento é registrado. Os vencimentos detalhados estão no calendário de pagamentos.")
+            }
             ensure(if (compact) 65f else 85f)
             tableTitle("PRÓXIMAS DECISÕES")
             table(listOf("ASSUNTO", "AÇÃO"), listOf(230f, 544f), summary.decisions.take(8).map { listOf(it.first, if (compact && it.second.length > 180) it.second.take(180).trimEnd() + "… Ver Pendências." else it.second) },
@@ -740,11 +745,13 @@ internal object FullReport {
                     y = bottom + 20f
                 }
             }
+            if (!compact) {
             val completed = project.stages.filter { it.actualEnd != null }.maxOfOrNull { it.actualEnd!! }
             val forecast = schedule.stagePeriods.values.mapNotNull { it?.end }.maxOrNull()
             callout("MARCOS E PREVISÕES", "Início da obra: ${project.start.dateOr()}. Última conclusão registrada: ${completed.dateOr()}. Última data prevista informada: ${forecast.dateOr()}.")
             paragraph("O total resume a etapa. A mão de obra usa os prazos calculados pelos vínculos. A parte sólida mostra o percentual concluído e a parte suave mostra o restante. A linha preta fina, com pontas para baixo, é o avanço geral ponderado; o verde é a mão de obra e o roxo combina recebimento de materiais e conclusão de serviços vinculados. Pagamentos não alteram os percentuais e permanecem no calendário financeiro e na prestação de contas.")
             paragraph("Semanas ISO começam na segunda-feira. Na virada do ano, o número da semana pode pertencer ao ano anterior ou seguinte. Em períodos extensos, rótulos intermediários são espaçados; o cronograma integral pode ser ampliado no app.")
+            }
             criticalPath()
         }
 
@@ -763,6 +770,7 @@ internal object FullReport {
         fun labor() {
             val laborShare = if (total.laborForecast > 0) total.laborPaid.toDouble() / total.laborForecast else 0.0
             section("BALANÇO FINANCEIRO  |  ETAPAS E PROJEÇÃO", "Cronograma físico-financeiro, execução e conciliação da mão de obra")
+            if (!compact) {
             tiles(
                 Tile("MÃO DE OBRA PREVISTA", total.laborForecast.brl(), "${total.laborAllocated.brl()} vinculados às etapas"),
                 Tile("MÃO DE OBRA PAGA", total.laborPaid.brl(), "${percent(laborShare)} do valor previsto", green),
@@ -797,6 +805,7 @@ internal object FullReport {
                     2 to evolutions.mapNotNull { it.materials }.takeIf { it.isNotEmpty() }?.average()?.let(::stagePercent).orEmpty(),
                     3 to stagePercent(project.generalStageProgress)))
             paragraph("O avanço geral pondera mão de obra e recebimento/conclusão de materiais e serviços. Sem compras vinculadas, acompanha a mão de obra. A coluna Mat./serv. considera as etapas com esses itens. Pagamentos não alteram esses percentuais.")
+            } else paragraph("Mão de obra prevista: ${total.laborForecast.brl()} · Paga: ${total.laborPaid.brl()} · A pagar: ${(total.laborForecast - total.laborPaid).brl()}")
             val deliverySchedule = ActivitySchedule(project)
             tableTitle("CONCILIAÇÃO E CRONOGRAMA FÍSICO-FINANCEIRO")
             table(listOf("ETAPA / OBSERVAÇÕES", "PREVISTO", "REALIZADO", "AVANÇO", "VALOR PREVISTO", "PAGO EFETIVO", "A PAGAR / VENCIMENTO", "PAGO A MAIOR"),
@@ -830,7 +839,48 @@ internal object FullReport {
             }
         }
 
+        private fun compactPurchases() {
+            section("COMPRAS | MATERIAIS E SERVIÇOS", "Compras, condições, entregas e conciliação em uma única tabela")
+            paragraph("Previsto: ${total.materialForecast.brl()} · Pago: ${total.materialPaid.brl()} · Acréscimos: ${total.extras.brl()}")
+            table(listOf("COMPRA / FORNECEDOR / TIPO", "DOCUMENTO / CONDIÇÃO", "TOTAL", "PAGO", "A PAGAR", "ENTREGA / CONCLUSÃO", "SITUAÇÃO / CRÉDITO"),
+                listOf(205f, 175f, 75f, 75f, 75f, 120f, 95f), project.purchases.map { order ->
+                    val paid = total.paid(CostKind.MATERIAL, order.id)
+                    val position = InstallmentBalance(order, paid)
+                    listOf(listOf(order.name, order.supplier.takeIf(String::isNotBlank), order.nature.label,
+                            project.stageName(order.stageId), "Acréscimo".takeIf { order.extra }).filterNotNull().joinToString("\n"),
+                        buildList {
+                            if (order.document.isNotBlank() || order.documentDate != null) add("${order.document} ${order.documentDate.dateText()}".trim())
+                            if (order.payer.isNotBlank() || order.method.isNotBlank()) add("${order.payer.textOr()} / ${order.method.textOr()}")
+                            add(order.installmentText())
+                            if (order.discount != 0L) add("Desconto: ${order.discount.brl()}")
+                            order.variance?.takeIf { it != 0L }?.let { add("Diferença dos itens: ${it.brl()}") }
+                        }.joinToString("\n"), order.forecast.costText(), paid.brl(), position.remaining.costText(),
+                        "Prev.: ${order.deliveryExpected.dateOr()}\nReal: ${order.receivedDate.dateOr()} · ${order.receivedPercent}%",
+                        financialStatus(order.forecast, paid, project.purchaseNextDue(order), today).label + position.credit?.takeIf { it > 0 }?.let { "\nCrédito ${it.brl()}" }.orEmpty())
+                }, "Nenhuma compra cadastrada.", totals = mapOf(2 to sumText(project.purchases.map { it.forecast }), 3 to total.materialPaid.brl(),
+                    4 to sumText(project.purchases.map { total.materialOutstanding(it) })))
+        }
+
+        private fun compactMaterials() {
+            val orders = project.purchases
+            val lines = orders.flatMap { order -> order.lines.map { order to it } }
+            if (lines.isNotEmpty()) {
+                section("COMPRAS | LISTA DETALHADA", "Itens dos documentos de compra, sem repetir os totais já conciliados")
+                table(listOf("COMPRA / ITEM", "QUANTIDADE", "UNIDADE", "PREÇO UNITÁRIO", "SUBTOTAL"), listOf(390f, 95f, 85f, 115f, 115f),
+                    lines.map { (order, item) -> listOf("${order.name}\n${item.name}", item.quantity.quantityInput().textOr(UNDEFINED), item.unit.textOr(), item.unitPrice.costText(), item.subtotal.costText()) },
+                    "Nenhum item detalhado.", totals = mapOf(0 to "TOTAL DOS ITENS", 4 to sumText(lines.map { it.second.subtotal })))
+            }
+            val notes = orders.filter { it.notes.isNotBlank() || it.documents.isNotEmpty() }
+            if (notes.isNotEmpty()) {
+                section("COMPRAS | OBSERVAÇÕES E ANEXOS", "Registros integrais vinculados aos documentos")
+                table(listOf("COMPRA", "OBSERVAÇÕES", "DOCUMENTOS"), listOf(200f, 400f, 200f), notes.map {
+                    listOf(it.name, it.notes.ifBlank { "—" }, it.documents.joinToString("\n") { document -> document.name }.ifBlank { "—" })
+                }, "")
+            }
+        }
+
         fun purchases() {
+            if (compact) { compactPurchases(); return }
             section("COMPRAS  |  MATERIAIS E SERVIÇOS", "Fornecedores, compras pagas e acréscimos declarados")
             tiles(
                 Tile("COMPRAS PAGAS", total.materialPaid.brl(), "Pagamentos realizados", green),
@@ -869,6 +919,7 @@ internal object FullReport {
         }
 
         fun projections() {
+            if (compact) return // The dashboard, purchase ledger and dated schedule contain these same projections.
             section("PROJEÇÃO FINANCEIRA  |  COMPRAS E DESEMBOLSOS", "Valores a pagar conhecidos, compras a cotar e datas de pagamento previstas")
             tiles(
                 Tile("COMPRAS A PAGAR", total.materialToPay.brl(), "Valores conhecidos", blue),
@@ -987,18 +1038,18 @@ internal object FullReport {
 
         private fun calendarAgenda(entries: List<CashFlowEntry>, label: String, caption: String) {
             if (compact) {
-                section("CALENDÁRIO DE DESEMBOLSOS | AGENDA", label)
-                paragraph("Vencimentos pendentes em ordem de data. Os pagamentos realizados e seus responsáveis estão na Prestação de contas. Valores sem data continuam em SEM DATA DEFINIDA.")
-                val pending = entries.filterNot { it.paid }
-                table(listOf("DATA", "ETAPA / CUSTO", "PARCELA / REFERÊNCIA", "SITUAÇÃO", "PAGADOR / MEIO", "A PAGAR"),
-                    listOf(85f, 220f, 130f, 100f, 150f, 105f), pending.map { entry ->
-                        val order = project.purchases.firstOrNull { entry.target.kind == CostKind.MATERIAL && it.id == entry.target.id }
-                        val stage = if (entry.target.kind == CostKind.LABOR) project.stageName(entry.target.id) else project.stageName(order?.stageId)
-                        listOf(entry.date.dateOr("SEM DATA DEFINIDA") + if (entry.estimatedDate) "\nEstimada" else "",
-                            listOfNotNull(stage, entry.target.name.takeUnless { it == stage }).joinToString(" / "), entry.label,
-                            if (entry.date != null && entry.date < today) "Vencido" else "A pagar",
-                            "${order?.payer.textOr("A definir")} / ${order?.method.textOr("A definir")}", entry.amount.costText())
-                    }, "Nenhum vencimento pendente.", totals = mapOf(5 to sumText(pending.map { it.amount })))
+                section("CALENDÁRIO DE DESEMBOLSOS | AGENDA", "CONTROLE DE PARCELAS E SALDOS · AGENDA DO CALENDÁRIO SEMANAL")
+                paragraph("Programação integral em ordem de data: valor programado, pagamento aplicado e saldo. Os pagamentos realizados, responsáveis e comprovantes estão na Prestação de contas. SEM DATA DEFINIDA permanece separado das datas informadas.")
+                val positions = CostPaymentCalendar(project).positions.sortedWith(compareBy(nullsLast()) { it.date })
+                table(listOf("DATA", "ETAPA / CUSTO", "PARCELA / REFERÊNCIA", "PROGRAMADO", "ABATIDO", "A PAGAR", "SITUAÇÃO"),
+                    listOf(85f, 220f, 135f, 85f, 85f, 85f, 85f), positions.map { position ->
+                        val order = project.purchases.firstOrNull { position.target.kind == CostKind.MATERIAL && it.id == position.target.id }
+                        val stage = if (position.target.kind == CostKind.LABOR) project.stageName(position.target.id) else project.stageName(order?.stageId)
+                        listOf(position.date.dateOr("SEM DATA DEFINIDA") + if (position.estimatedDate) "\nEstimada" else "",
+                            listOfNotNull(stage, position.target.name.takeUnless { it == stage }).joinToString(" / "), position.label,
+                            position.gross.costText(), position.applied.brl(), position.remaining.costText(),
+                            if (position.completed) "Quitado" else if (position.date != null && position.date < today) "Vencido" else "A pagar")
+                    }, "Nenhum custo cadastrado.", totals = mapOf(3 to sumText(positions.map { it.gross }), 4 to positions.sumOf { it.applied }.brl(), 5 to sumText(positions.map { it.remaining })))
                 return
             }
             section("CALENDÁRIO DE DESEMBOLSOS | AGENDA", label)
@@ -1026,6 +1077,7 @@ internal object FullReport {
         }
 
         fun materials() {
+            if (compact) { compactMaterials(); return }
             section("COMPRAS  |  LISTA DETALHADA", "Descrição, quantidades, valores unitários, descontos e conciliação documental")
             if (project.purchases.isEmpty()) paragraph("Nenhuma compra cadastrada.")
             project.purchases.forEach { order ->
@@ -1120,11 +1172,13 @@ internal object FullReport {
 
         fun payments() {
             section("PAGAMENTOS  |  PRESTAÇÃO DE CONTAS", "Cada desembolso aparece vinculado à etapa ou compra correspondente")
+            if (!compact) {
             tiles(
                 Tile("TOTAL PAGO", total.paid.brl(), "Todos os pagamentos registrados", green),
                 Tile("COMPRAS PAGAS", total.materialPaid.brl(), "Inclui pagamentos parciais"),
                 Tile("MÃO DE OBRA PAGA", total.laborPaid.brl(), "Inclui adiantamentos"),
             )
+            }
             table(listOf("REFERÊNCIA / TIPO", "VALOR", "DATA", "PAGADOR", "MEIO", "COMPROVANTE / OBSERVAÇÕES"),
                 listOf(194f, 90f, 81f, 109f, 98f, 202f), project.payments.sortedWith(compareBy(nullsLast()) { it.date }).map {
                     listOf("${project.targetName(it)}\n${project.costCategory(it.kind, it.targetId).label}" + project.scheduledPayments.firstOrNull { plan -> plan.id == it.scheduleId }?.label?.let { label -> "\n$label" }.orEmpty(), it.amount.brl(), it.date.dateOr(UNREPORTED),
@@ -1134,7 +1188,7 @@ internal object FullReport {
                             if (it.notes.isNotBlank()) add(it.notes)
                         }.ifEmpty { listOf(UNREPORTED) }.joinToString("\n"))
                 }, "Nenhum pagamento registrado.", totals = mapOf(1 to total.paid.brl()))
-            if (total.payers.isNotEmpty()) {
+            if (!compact && total.payers.isNotEmpty()) {
                 tableTitle("CONSOLIDADO POR PAGADOR")
                 table(listOf("PAGADOR", "TIPO", "MEIO", "TOTAL PAGO"), listOf(242f, 167f, 191f, 174f),
                     total.payers.map { listOf(it.payer, it.kind.label, it.method, it.amount.brl()) }, "",
@@ -1163,24 +1217,28 @@ internal object FullReport {
                 heading("OBSERVAÇÕES DA OBRA")
                 paragraph(project.notes)
             }
+            if (!compact) {
             heading("REGRAS DE ATUALIZAÇÃO")
             paragraph("Registre os dados do documento de cada compra. Vincule cada pagamento à compra ou etapa e informe o comprovante. Marque como acréscimo somente o que for confirmado. Mantenha as datas previstas e reais atualizadas conforme a execução.")
+            }
         }
 
         fun agenda() {
             val agenda = WorkAgenda(project, total, today)
             section("AGENDA DA OBRA", "Compromissos em aberto  •  Período de ${today.dateText()} a ${agenda.cutoff.dateText()}")
             val dueSoon = agenda.paymentsIn(AgendaWindow.NEXT_SEVEN_DAYS)
+            if (!compact) {
             tiles(
                 Tile("PRAZOS ATRASADOS", agenda.inWindow(AgendaWindow.OVERDUE).size.toString(), "Etapas, entregas e pagamentos", gold),
                 Tile("COMPROMISSOS ATÉ 7 DIAS", agenda.inWindow(AgendaWindow.NEXT_SEVEN_DAYS).size.toString(), "Inclui os vencimentos de hoje"),
                 Tile("VALORES A PAGAR ATÉ 7 DIAS", dueSoon.sumOf { it.amount ?: 0 }.brl(), "${dueSoon.count { it.amount == null }} pagamento(s) com valor a definir", blue),
             )
+            }
             table(listOf("REFERÊNCIA", "COMPROMISSO", "PRAZO", "SITUAÇÃO", "SALDO A PAGAR"),
-                listOf(295f, 142f, 101f, 121f, 115f), agenda.entries.map {
+                listOf(295f, 142f, 101f, 121f, 115f), agenda.entries.filter { !compact || it.date == null || it.date <= agenda.cutoff }.map {
                     listOf(it.name, it.kind.label, it.date.dateOr("Sem data"), agenda.window(it.date).label,
                         if (it.isPayment) it.amount.costText() else "—")
-                }, "Nenhum compromisso em aberto.", totals = mapOf(4 to sumText(agenda.entries.filter { it.isPayment }.map { it.amount })))
+                }, "Nenhum compromisso em aberto.", totals = mapOf(4 to sumText(agenda.entries.filter { it.isPayment && (!compact || it.date == null || it.date <= agenda.cutoff) }.map { it.amount })))
         }
 
         fun diary() {

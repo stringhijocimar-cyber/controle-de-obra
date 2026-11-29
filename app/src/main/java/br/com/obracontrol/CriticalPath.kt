@@ -56,4 +56,9 @@ internal class CriticalPath(val schedule: ActivitySchedule) {
             vertices[from]?.endExclusive?.calendarShift(edge.lagDays) == vertices[to]?.start
     }
     fun activitySlack(stageId: String, activityId: String) = slackDays[ActivityRef(stageId, activityId).rowKey]
+    fun deliveryCriticalForStage(purchaseId: String, stageId: String): Boolean {
+        val stage = schedule.project.stages.firstOrNull { it.id == stageId } ?: return false
+        val targets = if (stage.activities.isEmpty()) listOf(stageFinishKey(stageId)) else stage.activities.map { ActivityRef(stageId, it.id).rowKey }
+        return targets.any { binding(materialScheduleKey(purchaseId), it) }
+    }
 }

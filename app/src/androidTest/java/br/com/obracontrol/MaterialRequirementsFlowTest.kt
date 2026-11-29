@@ -98,7 +98,7 @@ class MaterialRequirementsFlowTest {
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             if (Build.VERSION.SDK_INT >= 35) {
                 val texts = (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } } }
-                val all = texts.joinToString(" ")
+                val all = texts.joinToString(" ").replace(Regex("\\s+"), " ")
                 assertTrue(all.contains("Entrega: Estrutura metálica")); assertTrue(all.contains("Entrega: Pedra sob medida"))
                 // A table cell can wrap its period onto two lines in the PDF.
                 val period = GanttPeriod(today.plusDays(6), today.plusDays(7)).dates()

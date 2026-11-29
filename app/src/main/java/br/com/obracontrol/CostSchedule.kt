@@ -15,7 +15,7 @@ internal data class CostTarget(
 
 internal fun Project.costTarget(kind: CostKind, id: String): CostTarget? = when (kind) {
     CostKind.LABOR -> stages.firstOrNull { it.id == id }?.let {
-        val end = if (it.hasScheduleConstraints && it.dueDate == null) ActivitySchedule(this).stagePeriods[it.id]?.end else it.plannedEnd
+        val end = if ((it.hasScheduleConstraints || it.activities.isNotEmpty()) && it.dueDate == null) ActivitySchedule(this).stagePeriods[it.id]?.end else it.plannedEnd
         CostTarget(kind, id, it.name, it.budget, it.dueDate ?: end,
             it.dueDate == null && end != null, CostCategory.LABOR)
     }
