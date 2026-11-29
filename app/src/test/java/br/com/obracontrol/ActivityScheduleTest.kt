@@ -39,6 +39,10 @@ class ActivityScheduleTest {
         assertNull(ActivitySchedule(p).periods[ref("B")])
         val p2 = work(task("A"), task("B", null, null, listOf(ref("A"))))
         assertEquals(GanttPeriod(day.plusDays(2), day.plusDays(2)), ActivitySchedule(p2).periods[ref("B")])
+        val actualOnly = work(task("A", null, null).copy(progress = 100, actualEnd = day.plusDays(5)),
+            task("B", null, null, listOf(ref("A"))))
+        assertNull(ActivitySchedule(actualOnly).periods[ref("A")])
+        assertEquals(GanttPeriod(day.plusDays(6), day.plusDays(6)), ActivitySchedule(actualOnly).periods[ref("B")])
     }
 
     @Test fun cyclesSelfLinksMissingNodesAndDuplicatesAreRejected() {

@@ -86,6 +86,26 @@ class GanttDependenciesFlowTest {
             assertEquals(project, store.load())
         } finally { store.save(previous) }
     }
+    @Test fun recordedFinishWithoutPlannedDatesStillDrawsItsCrossStageLink() {
+        val store = ProjectStore(app.activity); val previous = store.load()
+        val a = LaborActivity(id = "a", name = "Conferência concluída", progress = 100, actualEnd = today.minusDays(1))
+        val b = LaborActivity(id = "b", name = "Montagem", plannedStart = today, plannedEnd = today.plusDays(2),
+            predecessors = listOf(ActivityRef("u", "a")))
+        val project = Project(name = "Término real · dados fictícios", stages = listOf(
+            Stage(id = "u", name = "Preparação", activities = listOf(a)),
+            Stage(id = "v", name = "Execução", plannedStart = today, plannedEnd = today.plusDays(4), activities = listOf(b))))
+        try {
+            store.save(project); app.activityRule.scenario.recreate(); openGantt()
+            click("gantt-labor-toggle-u"); click("gantt-labor-toggle-v")
+            app.onNodeWithTag("gantt-stage-list").performScrollToIndex(0)
+            app.onNodeWithTag("gantt-activity-u-a").assertIsDisplayed()
+            app.onNodeWithTag("gantt-activity-v-b").assertIsDisplayed()
+            app.onNodeWithTag("gantt-dependencies").assert(hasContentDescription("1 vínculos término/início", substring = true))
+            screenshot("Gantt-Vinculo-Termino-Real-2.13.0.png")
+            assertEquals(project, store.load())
+        } finally { store.save(previous) }
+    }
+
     private fun click(tag: String) = app.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick) { it() }
     private fun openGantt() {
         tab("Etapas"); tab("Gantt"); app.onNodeWithTag("gantt-full-screen").performScrollTo().performClick()

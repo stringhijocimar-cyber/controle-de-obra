@@ -22,7 +22,7 @@ internal fun GanttDependencyOverlay(schedule: ActivitySchedule, axis: GanttAxis,
     leading: Dp, chartWidth: Dp, scroll: ScrollState) {
     val visible = listState.layoutInfo.visibleItemsInfo.associateBy { it.key }
     val edges = schedule.nodes.values.flatMap { next -> next.activity.predecessors.map { it to next.ref } }
-        .filter { (from, to) -> from.rowKey in visible && to.rowKey in visible && schedule.periods[from] != null && schedule.periods[to] != null }
+        .filter { (from, to) -> from.rowKey in visible && to.rowKey in visible && (schedule.periods[from] != null || schedule.nodes.getValue(from).activity.actualEnd != null) && schedule.periods[to] != null }
     Canvas(Modifier.fillMaxSize().padding(start = leading).clipToBounds().testTag("gantt-dependencies").semantics {
         contentDescription = "${edges.size} vínculos término/início visíveis. " + edges.joinToString("; ") {
             "${schedule.nodes.getValue(it.first).activity.name} → ${schedule.nodes.getValue(it.second).activity.name}"
@@ -30,10 +30,12 @@ internal fun GanttDependencyOverlay(schedule: ActivitySchedule, axis: GanttAxis,
     }) {
         edges.forEach { (from, to) ->
             val previous = visible.getValue(from.rowKey); val next = visible.getValue(to.rowKey)
-            val finish = schedule.nodes.getValue(from).activity.actualEnd ?: schedule.periods.getValue(from)!!.end
-            val x1 = chartWidth.toPx() * axis.boundary(finish.plusDays(1)) - scroll.value
+            val actualFinish = schedule.nodes.getValue(from).activity.actualEnd
+            val finish = actualFinish ?: schedule.periods.getValue(from)!!.end
+            val x1 = chartWidth.toPx() * (if (actualFinish != null) axis.dayCenter(finish) else axis.boundary(finish.plusDays(1))) - scroll.value + if (actualFinish != null) 5.dp.toPx() else 0f
             val x2 = chartWidth.toPx() * axis.boundary(schedule.periods.getValue(to)!!.start) - scroll.value
-            val y1 = previous.offset + previous.size / 2f; val y2 = next.offset + next.size / 2f
+            val y1 = previous.offset + previous.size * if (actualFinish != null) 0.75f else 0.5f
+            val y2 = next.offset + next.size / 2f
             val gap = 7.dp.toPx(); val approach = y2 - if (y2 >= y1) gap else -gap
             val path = Path().apply {
                 moveTo(x1, y1); lineTo(x1 + gap, y1); lineTo(x1 + gap, approach)
