@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,6 +46,8 @@ internal fun DependencyPicker(
     var picked by rememberSaveable { mutableStateOf(ArrayList(selected)) }
     val type = DependencyType.entries.firstOrNull { it.name == typeName }
     val filtered = options.filteredDependencies(type, stageId, search)
+    val resultsState = rememberLazyListState()
+    LaunchedEffect(typeName, stageId, search) { resultsState.scrollToItem(0) }
     val stages = options.filter { type == null || it.type == type }.distinctBy { it.stageId }
         .map { (it.stageId ?: NO_DEPENDENCY_STAGE) to it.stageName }
     val byKey = options.associateBy { it.key }
@@ -55,40 +58,49 @@ internal fun DependencyPicker(
     val limitError = if (limitStartLinks && (picked.count { byKey[it]?.purchaseId != null } > 50 ||
             picked.count { byKey[it]?.type == DependencyType.LABOR } > 50)) "Use até 50 entregas e 50 anteriores por cadastro." else null
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val configuration = LocalConfiguration.current
+        val compact = configuration.screenHeightDp < 600 || LocalDensity.current.fontScale > 1.3f
         val keyboard = LocalSoftwareKeyboardController.current
         val focus = LocalFocusManager.current
         val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         fun hideKeyboard() { keyboard?.hide(); focus.clearFocus() }
-        Surface(Modifier.padding(12.dp).widthIn(max = 720.dp).fillMaxWidth()
-            .height((LocalConfiguration.current.screenHeightDp * 0.88f).dp).imePadding().testTag("dependency-picker"),
+        val searchField: @Composable (Modifier) -> Unit = { modifier ->
+            OutlinedTextField(search, { search = it }, label = { Text("Buscar por nome") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
+                modifier = modifier.testTag("dependency-search"))
+        }
+        Surface(Modifier.padding(if (compact) 8.dp else 12.dp).widthIn(max = 720.dp).fillMaxWidth()
+            .height((configuration.screenHeightDp * if (compact) 0.96f else 0.88f).dp).imePadding().testTag("dependency-picker"),
             shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(if (keyboardOpen) 8.dp else if (compact) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact || keyboardOpen) 4.dp else 8.dp)) {
+                if (!keyboardOpen) Text(title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+                if (!compact && !keyboardOpen) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!keyboardOpen && (limitStartLinks || options.map { it.type }.distinct().size > 1)) {
-                    Text("Tipo", style = MaterialTheme.typography.labelMedium)
+                    if (!compact) Text("Tipo", style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = type == null, onClick = { chooseType(null) }, label = { Text("Todos") }, modifier = Modifier.testTag("dependency-type-ALL"))
+                        FilterChip(selected = type == null, onClick = { chooseType(null) }, label = { Text("Todos", style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.testTag("dependency-type-ALL"))
                         DependencyType.entries.forEach { value ->
                             FilterChip(selected = type == value, onClick = { chooseType(value) },
-                                label = { Text(value.label, color = value.color) }, modifier = Modifier.testTag("dependency-type-${value.name}"))
+                                label = { Text(value.label, color = value.color, style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.testTag("dependency-type-${value.name}"))
                         }
                     }
                 }
-                if (!keyboardOpen) Select("Etapa", stageId, listOf("" to "Todas as etapas") + stages) { stageId = it }
-                else TextButton(onClick = ::hideKeyboard) { Text("${type?.label ?: "Todos"} · ${stages.firstOrNull { it.first == stageId }?.second ?: "Todas as etapas"} · Filtros") }
-                OutlinedTextField(search, { search = it }, label = { Text("Buscar por nome") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
-                    modifier = Modifier.fillMaxWidth().testTag("dependency-search"))
-                Text("${picked.size} selecionado(s)${if (inherited.isNotEmpty()) " · ${inherited.size} da etapa" else ""}",
+                if (!keyboardOpen && compact && configuration.screenWidthDp >= 600) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { Select("Etapa", stageId, listOf("" to "Todas as etapas") + stages) { stageId = it } }
+                    searchField(Modifier.weight(1f))
+                } else {
+                    if (!keyboardOpen) Select("Etapa", stageId, listOf("" to "Todas as etapas") + stages) { stageId = it }
+                    searchField(Modifier.fillMaxWidth())
+                }
+                if (!keyboardOpen) Text("${picked.size} selecionado(s)${if (inherited.isNotEmpty()) " · ${inherited.size} da etapa" else ""}",
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("dependency-count"))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("dependency-options"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("dependency-options"), state = resultsState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (filtered.isEmpty()) item {
                         Text("Nenhuma opção com estes filtros.", Modifier.padding(vertical = 12.dp))
                         TextButton(onClick = { typeName = ""; stageId = ""; search = "" }, modifier = Modifier.testTag("dependency-clear-filters")) { Text("Limpar filtros") }
                     }
                     filtered.groupBy { it.stageId }.forEach { (_, group) ->
-                        item(key = "heading/${group.first().stageId}") {
+                        item(key = "heading/${group.first().stageId?.let { "${it.length}:$it" } ?: "without-stage"}") {
                             Text(group.first().stageName, Modifier.padding(top = 10.dp, bottom = 4.dp),
                                 fontWeight = FontWeight.Bold, color = Navy, style = MaterialTheme.typography.labelLarge)
                         }
@@ -109,8 +121,8 @@ internal fun DependencyPicker(
                         }
                     }
                 }
-                limitError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (!keyboardOpen) limitError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                if (!keyboardOpen) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     TextButton(onClick = close, modifier = Modifier.testTag("dependency-cancel")) { Text("Cancelar") }
                     Button(onClick = { apply(picked.toList()) }, enabled = limitError == null,
                         modifier = Modifier.testTag("dependency-apply")) { Text("Aplicar vínculos") }

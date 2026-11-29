@@ -1,6 +1,8 @@
 package br.com.obracontrol
 
 import android.graphics.Bitmap
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -39,11 +41,18 @@ class DependencyPickerFlowTest {
             app.onNodeWithTag("dependency-option-delivery/r").assertDoesNotExist()
             click("dependency-option-delivery/p")
             click("dependency-type-SERVICE"); stage("Todas as etapas"); search("vidro")
-            click("dependency-option-delivery/q")
+            choose("delivery/q")
             app.onNodeWithTag("dependency-count").assertTextEquals("2 selecionado(s)")
             app.activityRule.scenario.recreate()
             app.onNodeWithTag("dependency-type-SERVICE").assertIsSelected()
             app.onNodeWithTag("dependency-option-delivery/q").assertIsOn()
+            orient(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE)
+            app.onNodeWithTag("dependency-apply").assertIsDisplayed()
+            val choices = app.onNodeWithTag("dependency-options").getUnclippedBoundsInRoot()
+            assertTrue("Landscape keeps room for the selectable items", (choices.bottom - choices.top).value > 50f)
+            app.onNodeWithTag("dependency-option-delivery/q").assertIsDisplayed().assertIsOn()
+            screenshot("Vinculos-Filtros-Paisagem-2.16.0.png", "dependency-picker")
+            orient(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT)
             screenshot("Vinculos-Filtros-2.16.0.png", "dependency-picker")
             click("dependency-cancel")
             assertEquals(p, store.load())
@@ -73,7 +82,16 @@ class DependencyPickerFlowTest {
             assertEquals(p.stages.last().laborAllocation().rows.map { it.amount }, withPrevious.stages.last().laborAllocation().rows.map { it.amount })
             scroll("gantt-lane-execution-s")
             screenshot("Gantt-Vinculos-Filtrados-2.16.0.png", "full-screen-chart")
-        } finally { store.save(previous) }
+        } catch (failure: Throwable) {
+            runCatching {
+                screenshot("Vinculos-Falha-2.16.0.png", "dependency-picker")
+                File(app.activity.filesDir, "screenshots/Vinculos-Falha-2.16.0.txt").writeText(app.onNodeWithTag("dependency-picker").printToString())
+            }
+            throw failure
+        } finally {
+            app.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            store.save(previous)
+        }
     }
 
     @Test fun deliveryCanLinkAnActivityFromAnotherStageAndItsReceiptRecalculatesTheSameActivity() {
@@ -122,6 +140,10 @@ class DependencyPickerFlowTest {
         app.onNodeWithTag("dependency-search").performTextReplacement(value)
         app.onNodeWithTag("dependency-search").performImeAction()
         app.waitForIdle()
+    }
+    private fun orient(request: Int, expected: Int) {
+        app.activityRule.scenario.onActivity { it.requestedOrientation = request }
+        app.waitUntil(10_000) { app.activity.resources.configuration.orientation == expected }; app.waitForIdle()
     }
     private fun save() = app.onNodeWithText("Salvar").performSemanticsAction(SemanticsActions.OnClick) { it() }
     private fun screenshot(name: String, tag: String) {

@@ -47,7 +47,7 @@ class MaterialRequirementsFlowTest {
             click("gantt-labor-toggle-s"); scroll("gantt-activity-s-b"); click("gantt-activity-s-b")
             selectDelivery("Pedra sob medida")
             app.onNodeWithTag("required-delivery-p").performScrollTo().assertExists()
-            app.onNodeWithText("Da etapa", substring = true).assertIsDisplayed()
+            app.onNode(hasText("Da etapa", substring = true) and hasAnyAncestor(hasTestTag("required-delivery-p"))).assertIsDisplayed()
             app.activityRule.scenario.recreate()
             app.onNodeWithTag("required-delivery-q").performScrollTo().assertExists()
             save()
