@@ -51,8 +51,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -66,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -110,7 +107,7 @@ internal fun StageGantt(
                 }
                 if (!fullScreen) TextButton(onClick = { fullScreen = true }, modifier = Modifier.testTag("gantt-full-screen")) { Text("Tela cheia") }
             }
-            if (!fullScreen) Text("Sólido: concluído. Suave: restante. Toque nas barras para consultar a etapa.",
+            if (!fullScreen) Text("Preto: total · Verde: mão de obra · Roxo: materiais/serviços. Sólido: concluído; suave: restante.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
             if (!fullScreen && project.unlinkedMaterials > 0) Text("${project.unlinkedMaterials} material(is)/serviço(s) sem etapa vinculada.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = Amber)
@@ -184,12 +181,14 @@ private fun StageGanttChart(
     val timeline = remember(axis, scale) { GanttTimeline(axis, scale) }
     val marker = today.takeIf { it in axis.start..axis.end }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-        val labelWidth = (maxWidth * 0.31f).coerceIn(124.dp, 172.dp)
+        val columns = ganttColumns(maxWidth)
+        val labelWidth = columns.leading
         val viewport = (maxWidth - labelWidth).value
         val automatic = timeline.automaticWidth(viewport)
         val chartWidth = zoom.width(viewport, timeline.preferredWidth, automatic).dp
-        val compactHeight = when (scale) { GanttScale.DAYS -> 168f; GanttScale.WEEKS -> 144f; GanttScale.MONTHS -> 136f }
-        val rowHeight = maxOf(compactHeight.dp, (compactHeight * density.fontScale).dp)
+        val compactHeight = when (scale) { GanttScale.DAYS -> 104f; GanttScale.WEEKS -> 84f; GanttScale.MONTHS -> 80f }
+        val readableHeight = if (density.fontScale > 1.3f) maxOf(compactHeight, 104f) else compactHeight
+        val rowHeight = (readableHeight * maxOf(1f, density.fontScale)).dp
         LaunchedEffect(zoom, zoomAnchor, chartWidth) {
             zoomAnchor?.let { anchor ->
                 withFrameNanos { }
@@ -225,8 +224,7 @@ private fun StageGanttChart(
             ) {
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().height(headerHeight).background(Navy), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Etapa / evolução", Modifier.width(labelWidth).padding(start = 10.dp), color = Color.White,
-                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        GanttColumnHeader(columns)
                         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
                             DateAxis(timeline, chartWidth, headerHeight, scroll)
                         }
@@ -237,30 +235,16 @@ private fun StageGanttChart(
                                 val stage = row.stage
                                 val overdue = stage.laborProgress < 100 && stage.plannedEnd?.let { it < today } == true
                                 Row(
-                                    Modifier.fillMaxWidth().height(rowHeight)
+                                    Modifier.fillMaxWidth().height(rowHeight).testTag("gantt-row-${stage.id}")
                                         .background(if (index % 2 == 0) Color.White else Mist),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(Modifier.width(labelWidth).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(stage.name, Modifier.fillMaxWidth().heightIn(min = 32.dp)
-                                            .clickable(onClickLabel = "Editar etapa", role = Role.Button) { edit(stage.id) }
-                                            .testTag("gantt-edit-${stage.id}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                                            maxLines = if (scale == GanttScale.DAYS) 2 else 1, overflow = TextOverflow.Ellipsis)
-                                        val status = when {
-                                            overdue -> "Atrasada"
-                                            row.planned == null && row.actual == null -> "Datas a definir"
-                                            else -> stage.status
-                                        }
-                                        Text(status, color = if (overdue) Amber else Muted,
-                                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        StageProgressReadout(stage.id, evolution.getValue(stage.id),
-                                            materialAction = { toggleMaterials(stage.id) }, expanded = stage.id in expandedStages,
-                                            laborAction = { toggleLabor(stage.id) }, laborExpanded = stage.id in expandedLaborStages)
-                                        Text(if (row.totalPeriod == null) "Prazo a definir" else "Prazo: ${row.totalDays} dias", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                    }
+                                    GanttStageCells(row, evolution.getValue(stage.id), columns, rowHeight, overdue,
+                                        { edit(stage.id) }, { toggleLabor(stage.id) }, stage.id in expandedLaborStages,
+                                        { toggleMaterials(stage.id) }, stage.id in expandedStages)
                                     Box(Modifier.weight(1f).horizontalScroll(scroll)) {
                                         Box(Modifier.size(chartWidth, rowHeight)) {
-                                            StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, rowHeight, scroll) { inspect(stage.id) }
+                                            StageBars(timeline, today, row, evolution.getValue(stage.id), chartWidth, rowHeight) { inspect(stage.id) }
                                             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(rowHeight / 3)
                                                 .clickable(onClickLabel = "Abrir ou fechar materiais e serviços", role = Role.Button) { toggleMaterials(stage.id) }
                                                 .testTag("gantt-material-lane-${stage.id}").semantics {
@@ -371,13 +355,9 @@ private fun DateAxis(timeline: GanttTimeline, width: Dp, height: Dp, scroll: Scr
 
 @Composable
 private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, progress: StageProgress,
-    width: Dp, height: Dp, scroll: ScrollState, inspect: () -> Unit) {
+    width: Dp, height: Dp, inspect: () -> Unit) {
     val axis = timeline.axis
     val bars = row.progressBars(progress)
-    val labelSize = with(LocalDensity.current) { 10.sp.toPx() }
-    val labelPaint = remember(labelSize) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = labelSize; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-    } }
     val description = buildString {
         append("Previsto ${row.plannedDates} · Realizado ${row.actualDates}")
         bars.forEach { append(" · ${it.part.label}: ${it.value}") }
@@ -399,25 +379,20 @@ private fun StageBars(timeline: GanttTimeline, asOf: LocalDate, row: GanttRow, p
         }
         bars.forEachIndexed { index, bar ->
             val color = when (bar.part) { GanttPart.TOTAL -> Color.Black; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }
-            val top = lane * index + lane * 0.53f
-            val barHeight = 14.dp.toPx()
+            val barHeight = 10.dp.toPx()
+            val top = lane * index + (lane - barHeight) / 2f
             bar.period?.let { period ->
                 val left = size.width * axis.boundary(period.start)
                 val right = size.width * axis.boundary(period.end.plusDays(1))
                 val totalWidth = (right - left).coerceAtLeast(1.dp.toPx())
                 if (bar.part == GanttPart.TOTAL) {
-                    drawSummaryBar(left, top + 5.dp.toPx(), totalWidth, bar.fraction)
+                    drawSummaryBar(left, top, totalWidth, bar.fraction)
                 } else {
                     drawRoundRect(color.copy(alpha = 0.18f), Offset(left, top), Size(totalWidth, barHeight), CornerRadius(4.dp.toPx()))
                     if (bar.fraction > 0f) drawRoundRect(color, Offset(left, top), Size(totalWidth * bar.fraction, barHeight), CornerRadius(4.dp.toPx()))
                 }
             }
-            labelPaint.color = color.toArgb()
-            val label = "${bar.part.label} · ${bar.value}"
-            val maxWidth = (scroll.viewportSize - 10.dp.toPx()).coerceAtLeast(0f)
-            val count = labelPaint.breakText(label, true, maxWidth, null)
-            val visibleLabel = if (count >= label.length) label else label.take((count - 1).coerceAtLeast(0)) + "…"
-            drawContext.canvas.nativeCanvas.drawText(visibleLabel, scroll.value + 5.dp.toPx(), index * lane + maxOf(labelSize * 1.35f, 15.dp.toPx()), labelPaint)
+
         }
         asOf.takeIf { it in axis.start..axis.end }?.let {
             val x = size.width * axis.dayCenter(it)

@@ -2,6 +2,14 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.12.0 — Gantt em colunas
+
+- Coluna fixa **Avanço** com Total, M.O. e Mat., alinhados às três barras. Os textos repetidos sobre as barras foram retirados para dar mais espaço ao cronograma.
+- Na horizontal ou em telas amplas, **Etapa**, **Situação**, **Prazo** e **Avanço** ficam em colunas próprias. Em telas estreitas, situação e prazo ficam junto ao nome para manter a linha do tempo visível.
+- Altura por etapa reduzida de 136 para 80 dp em meses e de 144 para 84 dp em semanas; dias usam 104 dp. A altura cresce com o tamanho de fonte do aparelho.
+- Mantém total preto com pontas, mão de obra verde, materiais/serviços roxos, sólido no concluído e suave no restante, detalhes, expansões, datas, zoom e tela cheia.
+- Os percentuais continuam usando os mesmos cálculos e registros. Sem alterações de dados, pagamentos, rateio, backup formato 13 ou assinatura do aplicativo.
+
 ## Versão 2.11.0 — tabelas compactas e atividades de mão de obra
 
 - Materiais e serviços aparecem em tabela **sem bordas**, com nome fixo, colunas de valor, pago, saldo, entrega e vencimento. Roxo identifica materiais; azul, serviços. Os itens do documento podem ser expandidos. A mão de obra usa linhas verdes e o mesmo formato compacto.
