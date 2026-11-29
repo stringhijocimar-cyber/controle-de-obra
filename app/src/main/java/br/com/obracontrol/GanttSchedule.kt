@@ -16,12 +16,15 @@ internal data class GanttRow(
     val actual: GanttPeriod?,
     val spend: List<LaborSpendEntry>,
     val deliveries: List<GanttDelivery> = emptyList(),
+    val activityPeriods: Map<String, GanttPeriod?>? = null,
 ) {
     val materialDates get() = deliveries.flatMap { listOfNotNull(it.expected, it.received) }
     val materialPeriod get() = materialDates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     val totalPeriod: GanttPeriod? get() {
         val dates = listOfNotNull(planned?.start, planned?.end, actual?.start, actual?.end, stage.plannedEnd) + materialDates +
-            stage.activities.flatMap { listOfNotNull(it.planned(stage)?.start, it.planned(stage)?.end, it.actualStart, it.actualEnd) }
+            stage.activities.flatMap { activity ->
+                val period = if (activityPeriods?.containsKey(activity.id) == true) activityPeriods[activity.id] else activity.planned(stage)
+                listOfNotNull(period?.start, period?.end, activity.actualStart, activity.actualEnd) }
         return dates.takeIf { it.isNotEmpty() }?.let { GanttPeriod(it.min(), it.max()) }
     }
     fun elapsedDays(asOf: LocalDate): Long = totalPeriod?.let {
@@ -41,10 +44,14 @@ internal data class GanttRow(
 
 internal data class GanttDelivery(val id: String, val name: String, val expected: LocalDate?, val received: LocalDate?, val progress: Int, val nature: CostNature = CostNature.MATERIAL)
 
-internal fun Project.ganttRows(asOf: LocalDate, spend: LaborSpendCalendar): List<GanttRow> = stages.map { stage ->
+internal fun Project.ganttRows(asOf: LocalDate, spend: LaborSpendCalendar): List<GanttRow> = run {
+    val schedule = ActivitySchedule(this)
+    stages.map { stage ->
     stage.ganttRow(asOf, spend.byStage[stage.id].orEmpty()).copy(deliveries = purchases.filter {
         it.stageId == stage.id
-    }.map { GanttDelivery(it.id, it.name, it.deliveryExpected, it.receivedDate, it.receivedPercent, it.nature) })
+    }.map { GanttDelivery(it.id, it.name, it.deliveryExpected, it.receivedDate, it.receivedPercent, it.nature) },
+        activityPeriods = stage.activities.associate { it.id to schedule.period(stage.id, it.id) })
+    }
 }
 
 internal fun Stage.ganttRow(asOf: LocalDate, spend: List<LaborSpendEntry> = emptyList()): GanttRow {

@@ -11,6 +11,8 @@ internal fun Project.mergeFrom(incoming: Project): ProjectImport {
     var added = 0
     val stageIds = mutableMapOf<String, String>()
     val importedStages = stages.toMutableList()
+    val activityIds = mutableMapOf<ActivityRef, ActivityRef>()
+    val newActivities = mutableSetOf<ActivityRef>()
     val matchedStages = incoming.stages.map { it.id }.intersect(stages.map { it.id }.toSet()).toMutableSet()
     for (stage in incoming.stages) {
         val match = importedStages.firstOrNull { it.id == stage.id }
@@ -19,18 +21,29 @@ internal fun Project.mergeFrom(incoming: Project): ProjectImport {
         if (match != null) matchedStages += match.id
         if (match == null) {
             importedStages += stage
+            stage.activities.forEach { activity ->
+                val ref = ActivityRef(stage.id, activity.id)
+                activityIds[ref] = ref; newActivities += ref
+            }
             added += 1 + stage.activities.size
         } else {
             val activities = match.activities.toMutableList()
             for (activity in stage.activities) {
-                if (activities.none { it.id == activity.id || importKey(it.name) == importKey(activity.name) }) {
-                    activities += activity
-                    added++
-                }
+                val current = activities.firstOrNull { it.id == activity.id || importKey(it.name) == importKey(activity.name) }
+                val ref = ActivityRef(match.id, current?.id ?: activity.id)
+                activityIds[ActivityRef(stage.id, activity.id)] = ref
+                if (current == null) { activities += activity; newActivities += ref; added++ }
             }
             if (activities.size != match.activities.size) importedStages[importedStages.indexOfFirst { it.id == match.id }] =
                 match.copy(activities = activities).synchronizedLabor()
         }
+    }
+    importedStages.indices.forEach { index ->
+        val stage = importedStages[index]
+        importedStages[index] = stage.copy(activities = stage.activities.map { activity ->
+            if (ActivityRef(stage.id, activity.id) !in newActivities) activity else activity.copy(
+                predecessors = activity.predecessors.map { requireNotNull(activityIds[it]) { "Vínculo de atividade inválido no backup." } })
+        })
     }
     val purchaseIds = mutableMapOf<String, String>()
     val importedPurchases = purchases.toMutableList()
@@ -163,7 +176,7 @@ internal fun Project.mergeFrom(incoming: Project): ProjectImport {
         stages = importedStages, purchases = importedPurchases, payments = importedPayments, issues = importedIssues,
         diaryEntries = diary.values.toList(),
         payerNames = names, scheduledPayments = importedPlans, workPlans = planning, paymentAudit = history)
-    return ProjectImport(merged, added)
+    return ProjectImport(merged.also { it.validate() }, added)
 }
 
 internal fun Project.hasWork() = copy(ganttScale = GanttScale.WEEKS) != Project()

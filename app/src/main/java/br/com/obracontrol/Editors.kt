@@ -48,7 +48,7 @@ internal fun EditorScreen(
                     save(project.copy(stages = project.stages.filterNot { it.id == stage.id },
                         purchases = project.purchases.map { if (it.stageId == stage.id) it.copy(stageId = null) else it },
                         diaryEntries = project.diaryEntries.map { if (it.stageId == stage.id) it.copy(stageId = null) else it },
-                        scheduledPayments = project.scheduledPayments.filterNot { it.kind == CostKind.LABOR && it.targetId == stage.id }).unlinkPlanningStage(stage.id))
+                        scheduledPayments = project.scheduledPayments.filterNot { it.kind == CostKind.LABOR && it.targetId == stage.id }).unlinkPlanningStage(stage.id).withoutDanglingActivityLinks())
                     back()
                 }) else null
                 StageEditor(stage, project, onDelete, openActivities = { next ->

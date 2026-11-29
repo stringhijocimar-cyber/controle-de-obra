@@ -2,6 +2,15 @@
 
 Aplicativo Android para planejar etapas e custos, acompanhar a execução da obra, controlar compras e pagamentos e emitir o relatório executivo em PDF. O cadastro e os modelos funcionam sem internet. O fluxo opcional com ChatGPT requer acesso ao serviço.
 
+## Versão 2.13.0 — vínculos término/início e detalhes junto à barra
+
+- Mão de obra abre suas atividades logo após a barra verde, antes da linha de materiais. Materiais/serviços abrem suas compras logo após a barra roxa, dentro da mesma etapa. Grupos vazios usam apenas uma linha de acesso à lista.
+- Os detalhes passam de 88–92 para 40 dp por item, acompanhando a fonte do aparelho. Nome fixo e colunas deslizantes mostram valor, avanço, início/previsão, término/recebimento e anterior/pagamento, alinhados ao mesmo calendário.
+- No cadastro da atividade, selecione anteriores de qualquer etapa. Todos os vínculos são **término → início**: o início previsto respeita o dia seguinte ao término da anterior, ou um início próprio mais tarde, preservando a duração. O término real da anterior, quando registrado, é usado como referência. Sem datas da anterior, a previsão vinculada fica a definir. Os campos próprios continuam sendo a linha de base e não são sobrescritos.
+- O Gantt desenha setas quando ambas as atividades estão abertas e visíveis. Agenda, lista de atividades, prazo acumulado e detalhamento no relatório usam as previsões calculadas. Datas reais, valores, rateio, pagamentos e parcelas mantêm os registros originais.
+- Impede ciclos, vínculos próprios, referências inexistentes e duplicadas. Excluir uma atividade/etapa retira apenas seus vínculos das sucessoras; a mesclagem remapeia as referências pelos cadastros locais.
+- Backup **formato 14**, lendo automaticamente formatos 1 a 13. Pacote e assinatura permanente permanecem os mesmos para instalação como atualização.
+
 ## Versão 2.12.0 — Gantt em colunas
 
 - Coluna fixa **Avanço** com Total, M.O. e Mat., alinhados às três barras. Os textos repetidos sobre as barras foram retirados para dar mais espaço ao cronograma.

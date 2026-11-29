@@ -58,12 +58,17 @@ class GanttFlowTest {
             val bars = app.onNodeWithTag("gantt-bars-${stage.id}", useUnmergedTree = true)
                 .assert(hasContentDescription("Previsto $planned · Realizado $actual", substring = true))
                 .assert(hasContentDescription(spend, substring = true))
-            val bitmap = bars.captureToImage().toPixelMap()
-            val colors = mutableSetOf(androidx.compose.ui.graphics.Color.Black.toArgb(), Green.toArgb())
-            for (y in 0 until bitmap.height step 2) {
-                for (x in 0 until bitmap.width step 2) colors.remove(bitmap[x, y].toArgb())
+            // Total and labor now occupy separate rows so details can open between them.
+            val labor = app.onNodeWithTag("gantt-bars-execution-${stage.id}", useUnmergedTree = true)
+            listOf(bars to androidx.compose.ui.graphics.Color.Black, labor to Green).forEach { (canvas, color) ->
+                canvas.assertIsDisplayed()
+                val bitmap = canvas.captureToImage().toPixelMap()
+                var found = false
+                for (y in 0 until bitmap.height step 2) {
+                    for (x in 0 until bitmap.width step 2) if (bitmap[x, y].toArgb() == color.toArgb()) found = true
+                }
+                assertTrue("A barra concluída deve manter sua cor sólida: $color", found)
             }
-            assertTrue("As barras de total e mão de obra concluídas devem estar visíveis", colors.isEmpty())
 
             bars.performTouchInput { swipeLeft() }
             app.onNodeWithText("Cobertura de teste").assertIsDisplayed()

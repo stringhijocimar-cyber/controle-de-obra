@@ -732,11 +732,14 @@ internal object FullReport {
             if (project.stages.any { it.activities.isNotEmpty() }) {
                 section("MÃO DE OBRA | ATIVIDADES", "Detalhamento do valor da etapa · Valores rateados são estimativas")
                 paragraph("O saldo da etapa é dividido entre as atividades sem valor próprio. Valores informados são mantidos. Os pagamentos e o total financeiro pertencem à etapa; o detalhamento das atividades compõe esse mesmo valor.")
-                table(listOf("ETAPA", "ATIVIDADE", "ESTIMADO", "CRITÉRIO", "AVANÇO", "PREVISTO", "REALIZADO"),
-                    listOf(125f, 180f, 95f, 80f, 60f, 120f, 120f), project.stages.flatMap { stage ->
+                val activitySchedule = ActivitySchedule(project)
+                paragraph("Vínculos término → início: a próxima atividade respeita o dia seguinte ao término da anterior. As datas previstas abaixo incluem os vínculos.")
+                table(listOf("ETAPA", "ATIVIDADE", "ESTIMADO", "CRITÉRIO", "AVANÇO", "PREVISTO", "REALIZADO", "ANTERIOR T→I"),
+                    listOf(100f, 140f, 80f, 65f, 55f, 110f, 105f, 125f), project.stages.flatMap { stage ->
                         stage.laborAllocation().rows.map { row -> listOf(stage.name, row.activity.name, row.amount.costText(),
                             if (row.automatic) "Rateado" else if (row.activity.cost != null) "Informado" else UNDEFINED,
-                            "${row.activity.progress}%", row.activity.planned(stage)?.dates() ?: UNDEFINED, row.activity.actual?.dates() ?: UNDEFINED) }
+                            "${row.activity.progress}%", activitySchedule.period(stage.id, row.activity.id)?.dates() ?: UNDEFINED, row.activity.actual?.dates() ?: UNDEFINED,
+                            activitySchedule.previousText(row.activity).ifBlank { "—" }) }
                     }, "Nenhuma atividade cadastrada.")
             }
         }

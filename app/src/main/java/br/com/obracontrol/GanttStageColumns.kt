@@ -51,76 +51,40 @@ private fun GanttHeaderCell(label: String, width: Dp, tag: String = "gantt-name-
 }
 
 @Composable
-internal fun GanttStageCells(row: GanttRow, progress: StageProgress, columns: GanttColumns, height: Dp,
-    overdue: Boolean, edit: () -> Unit, toggleLabor: () -> Unit, laborExpanded: Boolean,
-    toggleMaterials: () -> Unit, materialsExpanded: Boolean) {
+internal fun GanttStageLaneCells(row: GanttRow, progress: StageProgress, columns: GanttColumns, height: Dp,
+    part: GanttPart, overdue: Boolean, edit: () -> Unit, toggle: () -> Unit, expanded: Boolean) {
     val stage = row.stage
-    val status = when {
-        overdue -> "Atrasada"
-        row.planned == null && row.actual == null -> "Datas a definir"
-        else -> stage.status
-    }
+    val status = if (overdue) "Atrasada" else if (row.totalPeriod == null) "Datas a definir" else stage.status
     val duration = if (row.totalPeriod == null) "A definir" else "${row.totalDays} d"
-    @Composable fun StatusCell(modifier: Modifier) {
-        Text(status, modifier.testTag("gantt-status-${stage.id}"), color = if (overdue) Amber else Muted,
-            style = MaterialTheme.typography.labelSmall, maxLines = if (columns.wide) 2 else 1, overflow = TextOverflow.Ellipsis)
-    }
-    @Composable fun DurationCell(modifier: Modifier) {
-        Text(duration, modifier.testTag("gantt-duration-${stage.id}").semantics {
-            contentDescription = if (row.totalPeriod == null) "Prazo a definir" else "Prazo: ${row.totalDays} dias"
-        }, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-    }
-    Row(Modifier.width(columns.leading).height(height), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(columns.name).padding(horizontal = 6.dp, vertical = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stage.name, Modifier.fillMaxWidth().heightIn(min = 32.dp)
-                .clickable(onClickLabel = "Editar etapa", role = Role.Button, onClick = edit).testTag("gantt-edit-${stage.id}"),
-                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!columns.wide) {
-                StatusCell(Modifier.fillMaxWidth())
-                DurationCell(Modifier.fillMaxWidth())
+    val value = when (part) { GanttPart.TOTAL -> progress.generalText; GanttPart.LABOR -> "${progress.execution}%"; GanttPart.INPUTS -> progress.materials?.let(::stagePercent) ?: "—" }
+    val color = when (part) { GanttPart.TOTAL -> Color.Black; GanttPart.LABOR -> Green; GanttPart.INPUTS -> MaterialArrival }
+    val action = if (part == GanttPart.TOTAL) Modifier else Modifier.clickable(role = Role.Button,
+        onClickLabel = "Abrir ou fechar ${part.label}", onClick = toggle)
+        .testTag(if (part == GanttPart.LABOR) "gantt-labor-toggle-${stage.id}" else "gantt-materials-toggle-${stage.id}")
+        .semantics { stateDescription = if (expanded) "Lista aberta" else "Lista fechada" }
+    Row(Modifier.width(columns.leading).height(height).then(action), verticalAlignment = Alignment.CenterVertically) {
+        if (part == GanttPart.TOTAL) {
+            Column(Modifier.width(columns.name).padding(horizontal = 6.dp)
+                .clickable(role = Role.Button, onClickLabel = "Editar etapa", onClick = edit).testTag("gantt-edit-${stage.id}")) {
+                Text(stage.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                    maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis)
+                if (!columns.wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(status, Modifier.weight(1f), color = if (overdue) Amber else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(duration, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
             }
-        }
-        if (columns.wide) {
-            StatusCell(Modifier.width(columns.status).padding(horizontal = 6.dp))
-            DurationCell(Modifier.width(columns.duration).padding(horizontal = 6.dp))
-        }
-        GanttProgressColumn(stage.id, progress, columns.progress, height, toggleLabor, laborExpanded, toggleMaterials, materialsExpanded)
-    }
-}
-
-@Composable
-private fun GanttProgressColumn(id: String, progress: StageProgress, width: Dp, height: Dp,
-    toggleLabor: () -> Unit, laborExpanded: Boolean, toggleMaterials: () -> Unit, materialsExpanded: Boolean) {
-    val enlargedText = LocalDensity.current.fontScale > 1.3f
-    val values = listOf(
-        Triple("Total", progress.general, Color.Black) to "general",
-        Triple("M.O.", progress.execution.toDouble(), Green) to "execution",
-        Triple("Mat.", progress.materials, MaterialArrival) to "materials",
-    )
-    Column(Modifier.width(width).height(height).testTag("gantt-progress-column-$id")) {
-        values.forEach { (item, key) ->
-            val action: (() -> Unit)? = when (key) { "execution" -> toggleLabor; "materials" -> toggleMaterials; else -> null }
-            val expanded = if (key == "execution") laborExpanded else materialsExpanded
-            val name = when (key) { "execution" -> "Mão de obra"; "materials" -> "Materiais e serviços"; else -> "Total acumulado" }
-            val amount = item.second?.let(::stagePercent) ?: "—"
-            val label = (if (action != null) if (expanded) "− " else "+ " else "") + item.first
-            val modifier = Modifier.fillMaxWidth().weight(1f).then(if (action == null) Modifier else Modifier
-                .clickable(onClickLabel = "Abrir ou fechar $name", role = Role.Button, onClick = action)
-                .testTag(if (key == "execution") "gantt-labor-toggle-$id" else "gantt-materials-toggle-$id")
-                .semantics {
-                    contentDescription = "$name: $amount"
-                    stateDescription = if (expanded) "Lista aberta" else "Lista fechada"
-                }).padding(horizontal = 5.dp)
-            @Composable fun Label() { Text(label, color = item.third, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-            @Composable fun Value() { Text(amount, Modifier.testTag("gantt-$key-$id"), color = item.third,
-                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1) }
-            if (enlargedText) Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(); Value()
-            } else Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Label(); Value()
+            if (columns.wide) {
+                Text(status, Modifier.width(columns.status).padding(horizontal = 6.dp).testTag("gantt-status-${stage.id}"),
+                    color = if (overdue) Amber else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                Text(duration, Modifier.width(columns.duration).padding(horizontal = 6.dp).testTag("gantt-duration-${stage.id}"),
+                    color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
             }
+        } else Text((if (expanded) "− " else "+ ") + if (part == GanttPart.LABOR) "Mão de obra" else "Mat./serv.",
+            Modifier.width(columns.name + columns.status + columns.duration).padding(start = 12.dp), color = color,
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.width(columns.progress).fillMaxHeight().testTag(if (part == GanttPart.TOTAL) "gantt-progress-column-${stage.id}" else "gantt-progress-${part.key}-${stage.id}"), contentAlignment = Alignment.CenterEnd) {
+            Text(value, Modifier.padding(end = 6.dp).testTag("gantt-${part.key}-${stage.id}"), color = color,
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }

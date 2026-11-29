@@ -23,6 +23,7 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
     if (stage == null) { ObraList { item { Detail("Etapa não encontrada.") } }; return }
     val balance = remember(project) { Balance(project) }
     val allocation = stage.laborAllocation()
+    val schedule = remember(project) { ActivitySchedule(project) }
     val paid = balance.paid(CostKind.LABOR, stageId)
     val scroll = rememberScrollState()
     val columns = listOf(CompactColumn("Estimado", 100.dp, true), CompactColumn("Critério", 82.dp),
@@ -51,7 +52,7 @@ internal fun StageLaborScreen(project: Project, stageId: String, navigate: (Stri
             val activity = row.activity
             CompactTableRow("labor-row-${activity.id}", activity.name, stage.name, columns,
                 listOf(row.amount.costText(), if (row.automatic) "Rateado" else if (activity.cost != null) "Informado" else "Sem valor",
-                    "${activity.progress}%", activity.planned(stage)?.dates() ?: UNDEFINED, activity.actual?.dates() ?: UNDEFINED),
+                    "${activity.progress}%", schedule.period(stage.id, activity.id)?.dates() ?: UNDEFINED, activity.actual?.dates() ?: UNDEFINED),
                 scroll, LaborRowTint) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { navigate("atividade/$stageId/${activity.id}") }, modifier = Modifier.height(32.dp).testTag("labor-edit-${activity.id}"), contentPadding = PaddingValues(4.dp)) { Text("Editar atividade", fontSize = 11.sp) }
@@ -83,12 +84,16 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
     var actualStart by rememberSaveable { mutableStateOf(activity.actualStart.dateText()) }
     var actualEnd by rememberSaveable { mutableStateOf(activity.actualEnd.dateText()) }
     var notes by rememberSaveable { mutableStateOf(activity.notes) }
+    var predecessorKeys by rememberSaveable { mutableStateOf(ArrayList(activity.predecessors.map { it.key })) }
+    val schedule = remember(project) { ActivitySchedule(project) }
+    val forbidden = remember(schedule, stageId, activity.id) { schedule.successorsOf(ActivityRef(stageId, activity.id)) + ActivityRef(stageId, activity.id) }
     fun read() = activity.copy(name = name.trim(), cost = parseMoney(cost), progress = progress.toIntOrNull()
         ?: throw IllegalArgumentException("Informe o avanço de 0 a 100%."), plannedStart = parseDate(start), plannedEnd = parseDate(end),
-        actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd), notes = notes.trim())
+        actualStart = parseDate(actualStart), actualEnd = parseDate(actualEnd), notes = notes.trim(),
+        predecessors = predecessorKeys.map { key -> requireNotNull(schedule.nodes.keys.firstOrNull { it.key == key }) { "A atividade anterior não existe mais." } })
     fun persist() { save(project.recordLaborActivity(stageId, read())) }
     Form(remove = if (existing == null) null else ({ save(project.removeLaborActivity(stageId, id)); back() }),
-        deletePrompt = "Excluir esta atividade? O saldo rateado será redistribuído entre as demais atividades sem valor próprio.",
+        deletePrompt = "Excluir esta atividade? Seus vínculos serão removidos das sucessoras e o saldo rateado será redistribuído entre as demais atividades sem valor próprio.",
         save = { persist(); back() }) {
         Heading(stage.name, "Atividade de mão de obra")
         Field("Nome da atividade", name, { name = it })
@@ -106,6 +111,27 @@ internal fun LaborActivityEditor(project: Project, stageId: String, id: String, 
         CalendarField("Início previsto da atividade", start, { start = it })
         CalendarField("Fim previsto da atividade", end, { end = it })
         Detail("Sem datas próprias, o Gantt usa o prazo previsto da etapa.")
+        Text("Vínculos término → início", fontWeight = FontWeight.Bold)
+        Detail("A próxima atividade começa no dia seguinte ao término da anterior, respeitando um início próprio mais tarde e mantendo sua duração. A previsão acompanha as alterações da anterior. Datas reais e pagamentos são preservados.")
+        predecessorKeys.forEach { key ->
+            val previous = schedule.nodes.values.firstOrNull { it.ref.key == key }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(previous?.label ?: "Atividade anterior indisponível", Modifier.weight(1f), fontSize = 12.sp)
+                TextButton(onClick = { predecessorKeys = ArrayList(predecessorKeys - key) }) { Text("Remover") }
+            }
+        }
+        val options = schedule.nodes.values.filter { it.ref !in forbidden && it.ref.key !in predecessorKeys }
+        if (options.isNotEmpty() && predecessorKeys.size < 50) Select("Atividade anterior (término → início)", "",
+            listOf("" to "Adicionar vínculo") + options.map { it.ref.key to it.label }) { selected ->
+            if (selected.isNotEmpty() && selected !in predecessorKeys) predecessorKeys = ArrayList(predecessorKeys + selected)
+        }
+        if (predecessorKeys.isNotEmpty()) {
+            val linkedPeriod = runCatching { read() }.getOrNull()?.let { draft ->
+                runCatching { ActivitySchedule(project.copy(stages = project.stages.upsert(stage.copy(
+                    activities = stage.activities.upsert(draft, LaborActivity::id)), Stage::id))).period(stageId, draft.id) }.getOrNull()
+            }
+            LedgerLine("Previsão com vínculos", linkedPeriod?.dates() ?: "Defina as datas da atividade anterior")
+        }
         CalendarField("Início real da atividade", actualStart, { actualStart = it })
         CalendarField("Fim real da atividade", actualEnd, { actualEnd = it; if (it.isNotBlank()) progress = "100" })
         Field("Observações da atividade", notes, { notes = it }, multiline = true)
